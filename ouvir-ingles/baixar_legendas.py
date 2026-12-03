@@ -397,7 +397,14 @@ def servir(porta):
         s.close()
     except Exception:
         ip = None
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(SITE))
+    class SemCache(http.server.SimpleHTTPRequestHandler):
+        def end_headers(self):
+            # sempre a versão mais nova da página (os dados têm nome novo a cada índice)
+            if not self.path.startswith("/dados/parte-"):
+                self.send_header("Cache-Control", "no-cache")
+            super().end_headers()
+
+    handler = functools.partial(SemCache, directory=str(SITE))
     print(f"\nSite aberto em  http://localhost:{porta}")
     if ip:
         print(f"No celular ou tablet (mesma rede Wi-Fi):  http://{ip}:{porta}")
