@@ -235,13 +235,13 @@ async function carregar(){
   $("idleT").textContent = "Pronto para ouvir";
   $("idleP").textContent = fmt(man.videos) + " vídeos · " + fmt(man.frases) + " frases";
   $("bar").parentNode.hidden = true;
-  $("rodape").textContent = "Índice de " + new Date(man.gerado).toLocaleDateString("pt-BR") + ": " + fmt(man.videos) + " vídeos de " + canais.length + " canais. Legendas automáticas podem ter erros. · Versão 4";
+  $("rodape").textContent = "Índice de " + new Date(man.gerado).toLocaleDateString("pt-BR") + ": " + fmt(man.videos) + " vídeos de " + canais.length + " canais. Legendas automáticas podem ter erros. · Versão 5";
   desenharFiltros();
   const h = decodeURIComponent((location.hash||"").slice(1)).replace(/-/g," ").trim();
   if(h){ $("q").value = h; buscar(h); }
 }
 function semIndice(){
-  $("rodape").textContent = "Versão 4";
+  $("rodape").textContent = "Versão 5";
   $("idleT").textContent = "Índice ainda não criado";
   $("idleP").textContent = "Rode  python baixar_legendas.py  no computador para baixar as legendas.";
   $("bar").parentNode.hidden = true;
@@ -311,7 +311,7 @@ $("busca").onsubmit = e => { e.preventDefault(); $("q").blur(); buscar($("q").va
 
 function linksFora(q, vazio){
   const w = encodeURIComponent(q.trim().toLowerCase());
-  const cambridge = `<a href="https://dictionary.cambridge.org/pronunciation/english/${w.replace(/%20/g,"-")}" target="_blank" rel="noopener">Cambridge</a> (áudio EUA e Reino Unido)`;
+  const cambridge = `<a href="https://dictionary.cambridge.org/dictionary/english/${w.replace(/%20/g,"-")}" target="_blank" rel="noopener">Cambridge</a> (significado e áudio)`;
   const yg = `<a href="https://youglish.com/pronounce/${w}/english" target="_blank" rel="noopener">YouGlish</a>`;
   $("fora").innerHTML = (vazio ? "Enquanto isso, ouça em " : "Ouça também em ") + cambridge + " ou " + yg + ".";
   $("fora").classList.toggle("vazio", vazio);
