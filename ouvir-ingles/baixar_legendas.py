@@ -1,0 +1,278 @@
+"""
+Ouvir Inglês: baixa as legendas dos canais em canais.csv e monta o índice do site.
+
+Uso (no terminal, dentro desta pasta):
+    python baixar_legendas.py                 baixa o que falta e monta o índice
+    python baixar_legendas.py --por-canal 50  quantos vídeos por canal (padrão 25)
+    python baixar_legendas.py --so-indice     só remonta o índice com o que já foi baixado
+    python baixar_legendas.py --servir        abre o site no seu computador
+
+Pode interromper com Ctrl+C a qualquer momento: na próxima vez ele continua de onde parou.
+"""
+import argparse
+import csv
+import hashlib
+import html
+import json
+import random
+import re
+import socket
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent
+CACHE = BASE / "cache"
+CACHE_CANAIS = CACHE / "canais"
+CACHE_LEG = CACHE / "legendas"
+SITE = BASE / "site"
+DADOS = SITE / "dados"
+
+IDIOMAS = ["en", "en-US", "en-GB", "en-AU", "en-CA", "en-IN", "en-IE", "en-NZ", "en-ZA", "en-SG"]
+DURACAO_MIN = 60          # ignora vídeos com menos de 1 minuto (Shorts, trailers)
+DURACAO_MAX = 2 * 60 * 60  # e com mais de 2 horas (transmissões ao vivo)
+TAMANHO_PARTE = 6_000_000  # bytes por arquivo do índice
+DIAS_LISTA = 7             # a lista de vídeos de cada canal é atualizada a cada 7 dias
+
+
+def precisa(modulo, pacote):
+    try:
+        return __import__(modulo)
+    except ImportError:
+        print(f"\nFalta instalar o pacote '{pacote}'. Rode:\n\n    python -m pip install -U yt-dlp youtube-transcript-api\n")
+        sys.exit(1)
+
+
+def ler_canais():
+    with open(BASE / "canais.csv", encoding="utf-8") as f:
+        linhas = [l for l in csv.DictReader(f) if (l.get("handle") or "").strip()]
+    for l in linhas:
+        l["handle"] = l["handle"].strip().lstrip("@")
+    return linhas
+
+
+def listar_videos(canal, n, atualizar):
+    """Lista os vídeos mais recentes do canal (usa o cache se for recente)."""
+    arq = CACHE_CANAIS / f"{canal['handle']}.json"
+    if arq.exists() and not atualizar:
+        dados = json.loads(arq.read_text(encoding="utf-8"))
+        if time.time() - dados["quando"] < DIAS_LISTA * 86400 and dados.get("pedidos", 0) >= n:
+            return dados["videos"][:n]
+
+    yt_dlp = precisa("yt_dlp", "yt-dlp")
+    opcoes = {"extract_flat": "in_playlist", "playlistend": n * 3, "quiet": True, "no_warnings": True}
+    url = f"https://www.youtube.com/@{canal['handle']}/videos"
+    try:
+        with yt_dlp.YoutubeDL(opcoes) as ydl:
+            info = ydl.extract_info(url, download=False)
+    except Exception as e:
+        print(f"  ! não consegui listar @{canal['handle']}: {str(e)[:120]}")
+        return json.loads(arq.read_text(encoding="utf-8"))["videos"][:n] if arq.exists() else []
+
+    videos = []
+    for v in info.get("entries") or []:
+        d = v.get("duration")
+        if not v.get("id") or d is None or d < DURACAO_MIN or d > DURACAO_MAX:
+            continue
+        videos.append({"id": v["id"], "titulo": v.get("title") or ""})
+        if len(videos) >= n:
+            break
+    arq.write_text(json.dumps({"quando": time.time(), "pedidos": n, "videos": videos}, ensure_ascii=False), encoding="utf-8")
+    return videos
+
+
+LIMPA_TAG = re.compile(r"\[[^\]]*\]|\([^)]*(?:music|applause|laughter|laughs|cheering)[^)]*\)", re.I)
+
+
+def limpar(texto):
+    t = html.unescape(texto or "")
+    t = LIMPA_TAG.sub(" ", t)
+    t = t.replace(">>", " ").replace("♪", " ")
+    return re.sub(r"\s+", " ", t).strip()
+
+
+class Bloqueado(Exception):
+    pass
+
+
+def baixar_legenda(api, video_id):
+    from youtube_transcript_api import _errors as err
+
+    sem = (err.NoTranscriptFound, err.TranscriptsDisabled, err.VideoUnavailable,
+           err.AgeRestricted, err.VideoUnplayable, err.InvalidVideoId)
+    bloqueio = (err.RequestBlocked, err.IpBlocked, err.PoTokenRequired, err.YouTubeRequestFailed)
+    try:
+        lista = api.list(video_id)
+        t = lista.find_transcript(IDIOMAS)
+        itens = t.fetch()
+    except sem:
+        return {"sem_legenda": True}
+    except bloqueio as e:
+        raise Bloqueado(str(e)[:200])
+    except err.CouldNotRetrieveTranscript:
+        return {"sem_legenda": True}
+
+    frases = []
+    for s in itens:
+        txt = limpar(s.text)
+        if txt:
+            frases.append([round(s.start, 1), txt])
+    return {"auto": bool(t.is_generated), "idioma": t.language_code, "frases": frases}
+
+
+def baixar(canais, por_canal, atualizar):
+    yta = precisa("youtube_transcript_api", "youtube-transcript-api")
+    api = yta.YouTubeTranscriptApi()
+    CACHE_CANAIS.mkdir(parents=True, exist_ok=True)
+    CACHE_LEG.mkdir(parents=True, exist_ok=True)
+
+    print(f"\n1) Listando vídeos de {len(canais)} canais…")
+    fila = []
+    for c in canais:
+        vids = listar_videos(c, por_canal, atualizar)
+        novos = [v for v in vids if not (CACHE_LEG / f"{v['id']}.json").exists()]
+        print(f"  {c['nome']:<32} {len(vids):>3} vídeos, {len(novos):>3} para baixar")
+        fila += [(c, v) for v in novos]
+
+    if not fila:
+        print("\nNada novo para baixar.")
+        return
+    # intercala os canais, para que uma interrupção não deixe só um canal pronto
+    random.Random(42).shuffle(fila)
+
+    print(f"\n2) Baixando legendas de {len(fila)} vídeos (dá para parar com Ctrl+C e continuar depois)…")
+    esperas = [120, 300, 900]
+    feitos = 0
+    i = 0
+    while i < len(fila):
+        canal, v = fila[i]
+        try:
+            r = baixar_legenda(api, v["id"])
+        except Bloqueado as e:
+            if not esperas:
+                print("\n  O YouTube continua bloqueando. Tente de novo daqui a algumas horas:")
+                print("  o script continua de onde parou.")
+                break
+            espera = esperas.pop(0)
+            print(f"\n  O YouTube pediu uma pausa ({e}). Esperando {espera // 60} min…")
+            time.sleep(espera)
+            continue
+        r.update({"id": v["id"], "titulo": v["titulo"], "canal": canal["handle"]})
+        (CACHE_LEG / f"{v['id']}.json").write_text(json.dumps(r, ensure_ascii=False), encoding="utf-8")
+        feitos += 1
+        i += 1
+        marca = "sem legenda" if r.get("sem_legenda") else f"{len(r['frases'])} frases"
+        print(f"  [{i}/{len(fila)}] {canal['nome'][:20]:<20} {v['titulo'][:50]:<50} {marca}")
+        time.sleep(random.uniform(1.5, 3.5))
+    print(f"\n  {feitos} vídeos baixados nesta rodada.")
+
+
+def montar_indice(canais):
+    print("\n3) Montando o índice do site…")
+    pos = {c["handle"].lower(): i for i, c in enumerate(canais)}
+    lista_canais = [[c["nome"], c["sotaque"], c["categoria"]] for c in canais]
+    videos = []
+    for arq in sorted(CACHE_LEG.glob("*.json")):
+        try:
+            r = json.loads(arq.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        ci = pos.get(str(r.get("canal", "")).lower())
+        if r.get("sem_legenda") or ci is None or not r.get("frases"):
+            continue
+        frases = [[int(round(s * 10)), t] for s, t in r["frases"]]
+        videos.append([r["id"], r["titulo"], ci, 1 if r.get("auto") else 0, frases])
+
+    if not videos:
+        print("  Ainda não há legendas baixadas.")
+        return
+
+    DADOS.mkdir(parents=True, exist_ok=True)
+    for velho in DADOS.glob("parte-*.json"):
+        velho.unlink()
+
+    partes, atual, tamanho = [], [], 0
+    for v in videos:
+        t = len(json.dumps(v, ensure_ascii=False).encode("utf-8"))
+        if atual and tamanho + t > TAMANHO_PARTE:
+            partes.append(atual)
+            atual, tamanho = [], 0
+        atual.append(v)
+        tamanho += t
+    partes.append(atual)
+
+    nomes = []
+    for p in partes:
+        corpo = json.dumps({"videos": p}, ensure_ascii=False, separators=(",", ":"))
+        h = hashlib.sha1(corpo.encode("utf-8")).hexdigest()[:10]
+        nome = f"parte-{h}.json"
+        (DADOS / nome).write_text(corpo, encoding="utf-8")
+        nomes.append(nome)
+
+    total_frases = sum(len(v[4]) for v in videos)
+    manifesto = {
+        "gerado": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "canais": lista_canais,
+        "partes": nomes,
+        "videos": len(videos),
+        "frases": total_frases,
+    }
+    (DADOS / "indice.json").write_text(json.dumps(manifesto, ensure_ascii=False, indent=1), encoding="utf-8")
+    mb = sum((DADOS / n).stat().st_size for n in nomes) / 1e6
+    n_frases = f"{total_frases:,}".replace(",", ".")
+    print(f"  Pronto: {len(videos)} vídeos, {n_frases} frases, {mb:.1f} MB em {len(nomes)} arquivo(s).".replace(".0 MB", " MB"))
+    print(f"  Pasta do site: {SITE}")
+
+
+def servir(porta):
+    import http.server
+    import functools
+
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+    except Exception:
+        ip = None
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(SITE))
+    print(f"\nSite aberto em  http://localhost:{porta}")
+    if ip:
+        print(f"No celular ou tablet (mesma rede Wi-Fi):  http://{ip}:{porta}")
+    print("Para fechar: Ctrl+C\n")
+    http.server.ThreadingHTTPServer(("0.0.0.0", porta), handler).serve_forever()
+
+
+def main():
+    try:  # acentos corretos no terminal do Windows
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+    p = argparse.ArgumentParser(description="Baixa legendas do YouTube e monta o índice do Ouvir Inglês.")
+    p.add_argument("--por-canal", type=int, default=25, help="vídeos por canal (padrão 25)")
+    p.add_argument("--so-indice", action="store_true", help="só remonta o índice")
+    p.add_argument("--atualizar", action="store_true", help="busca vídeos novos mesmo com lista recente")
+    p.add_argument("--canal", help="baixa só este canal (handle, ex.: TaskMaster)")
+    p.add_argument("--servir", action="store_true", help="abre o site no computador")
+    p.add_argument("--porta", type=int, default=8000)
+    a = p.parse_args()
+
+    if a.servir:
+        servir(a.porta)
+        return
+    canais = ler_canais()
+    if not a.so_indice:
+        alvo = [c for c in canais if not a.canal or c["handle"].lower() == a.canal.lower().lstrip("@")]
+        if not alvo:
+            print(f"Canal '{a.canal}' não está no canais.csv.")
+            return
+        try:
+            baixar(alvo, a.por_canal, a.atualizar)
+        except KeyboardInterrupt:
+            print("\n\nInterrompido. O que já foi baixado está guardado.")
+    montar_indice(canais)
+
+
+if __name__ == "__main__":
+    main()

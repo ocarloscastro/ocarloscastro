@@ -1,0 +1,94 @@
+# Ouvir Inglês
+
+O seu YouGlish particular: você digita uma palavra e ouve pessoas reais falando, em vídeos do YouTube, com sotaques de vários países. Não tem limite de buscas.
+
+## Como funciona
+
+1. O **script** (`baixar_legendas.py`) roda no seu computador, baixa as legendas dos canais listados em `canais.csv` e monta um índice.
+2. O **site** (pasta `site`) busca nesse índice e toca o vídeo no momento exato em que a palavra é dita.
+3. O botão **+ Flashcard** manda a palavra, a frase e o link do vídeo (no minuto certo) para o seu app de Flashcards.
+
+As legendas precisam ser baixadas do seu computador porque o YouTube bloqueia esse download quando ele vem de servidores na nuvem.
+
+## Passo 1: baixar as legendas (no computador)
+
+Dê dois cliques em **`1 - Baixar legendas.bat`**.
+
+- Na primeira vez, ele instala o que precisa (yt-dlp e youtube-transcript-api).
+- Ele baixa **25 vídeos por canal**, cerca de 1.000 vídeos. Isso leva aproximadamente **1 hora**, porque ele espera alguns segundos entre um vídeo e outro para o YouTube não bloquear.
+- **Pode fechar a janela a qualquer momento.** Na próxima vez, ele continua de onde parou.
+- Se o YouTube pedir uma pausa, o script espera sozinho. Se o bloqueio continuar, tente de novo mais tarde.
+
+Para baixar **mais vídeos**, abra o terminal nesta pasta e rode, por exemplo:
+
+```
+python baixar_legendas.py --por-canal 60
+```
+
+Para buscar os **vídeos novos** dos canais (o script já faz isso sozinho a cada 7 dias):
+
+```
+python baixar_legendas.py --atualizar
+```
+
+## Passo 2: usar no computador
+
+Dê dois cliques em **`2 - Abrir no computador.bat`**. O site abre em `http://localhost:8000`.
+
+A janela também mostra um endereço como `http://192.168.0.10:8000`. Com ele, o **celular e o tablet abrem o site enquanto estiverem no mesmo Wi-Fi** e o computador estiver ligado.
+
+## Passo 3: usar em qualquer lugar (celular e tablet)
+
+Para abrir de qualquer lugar, publique a pasta **`site`** num hospedeiro gratuito. A sugestão é o **Cloudflare Pages**:
+
+1. Crie uma conta grátis em **dash.cloudflare.com**.
+2. Vá em **Workers & Pages → Create → Pages → Upload assets** (enviar arquivos).
+3. Dê um nome ao projeto (por exemplo `ouvir-ingles-carlos`) e **arraste a pasta `site`**.
+4. O site fica em `https://ouvir-ingles-carlos.pages.dev`.
+
+Toda vez que baixar mais legendas, abra o projeto, clique em **Create deployment** (nova implantação) e arraste a pasta `site` de novo.
+
+**Privacidade:** o site não tem nenhum dado pessoal, só legendas públicas do YouTube. O link dos Flashcards fica guardado só no aparelho. Se quiser que só você consiga abrir o site, ative o **Cloudflare Access** (grátis), na parte de Zero Trust, liberando só o seu e-mail.
+
+**Como app:** no celular, abra o site no Chrome e toque em **⋮ → Adicionar à tela inicial**.
+
+## Passo 4: conectar aos Flashcards
+
+No site, abra **Conectar aos Flashcards** (fica embaixo dos botões) e cole o seu **link pessoal do app de Flashcards**, o mesmo que você usa para abrir a versão web (termina com `?k=` e a sua chave). Clique em **Salvar e testar**: deve aparecer quantos cards você tem.
+
+Faça isso uma vez em cada aparelho (computador, celular e tablet).
+
+Depois, ao ouvir uma palavra, toque em **+ Flashcard**. O card vai com:
+
+- **palavra:** o que você pesquisou;
+- **frase:** a frase do vídeo;
+- **fonte:** o link do vídeo, já no minuto em que a palavra é dita.
+
+A tradução é feita pelo próprio app de Flashcards, como nos outros cards.
+
+## Adicionar ou tirar canais
+
+Edite o **`canais.csv`** (dá para abrir no Bloco de Notas ou no Excel). Cada linha tem:
+
+```
+handle,nome,sotaque,categoria
+FoilArmsandHog,Foil Arms and Hog,Irlanda,Humor e conversas
+```
+
+- **handle:** o que vem depois do `@` no endereço do canal (`youtube.com/@FoilArmsandHog`).
+- **sotaque:** EUA, Reino Unido, Irlanda, Austrália, Nova Zelândia, Canadá, África do Sul, Índia, Nigéria, Singapura ou Vários. Pode criar outros, como Escócia ou Jamaica.
+- **categoria:** Notícias, Aulas e palestras, Humor e conversas, ou outra que você quiser.
+
+Depois rode o `1 - Baixar legendas.bat` de novo.
+
+## Atalhos do site
+
+- **← e →:** resultado anterior e próximo
+- **R:** repetir o trecho
+- **/:** ir para a busca
+
+## Observações
+
+- O sotaque é o do **canal**. Num canal de notícias também aparecem entrevistados de outros lugares.
+- Legendas automáticas às vezes erram uma palavra. Se o trecho não bater, toque em **Próximo**.
+- Com o **YouTube Premium**, deixe-se logado no YouTube no navegador para assistir sem anúncios.

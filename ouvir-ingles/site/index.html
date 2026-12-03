@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ouvir Inglês</title>
+<meta name="theme-color" content="#e6261f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&display=swap">
+<style>
+/* VOICE everyday study tool
+   IDEA a metro map of accents: each accent is a coloured line, each result a stop
+   PICTURE the video player, large, with the spoken line under it like a station sign
+   COLOUR white ground, near-black ink, signal red for actions, one line colour per accent
+   TYPE Figtree 800 for the word and titles, Figtree for text
+   LAYOUT laptop: search across the top, player left, line + controls right; phone: search, player, line, controls */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#14161a,#eef0f4);--mute:light-dark(#5b6170,#a2a9b8);
+--line:light-dark(#e3e5ea,#262b35);--panel:light-dark(#f4f5f7,#161a22);--red:light-dark(#e6261f,#ff5a4f);
+--hl:light-dark(#ffe14d,#ffd60a);--hlink:#14161a;--ok:light-dark(#00875a,#34d399)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+header{padding-top:calc(env(safe-area-inset-top,0px) + 18px);padding-bottom:14px;border-bottom:4px solid var(--ink)}
+.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+h1{font-weight:800;font-size:clamp(24px,3vw,32px);letter-spacing:-.02em;line-height:1.05;margin:0;display:flex;align-items:center;gap:10px}
+h1 svg{width:30px;height:30px;flex:none}
+form{display:flex;gap:8px;flex:1;min-width:260px}
+#q{flex:1;font:inherit;font-size:18px;padding:11px 14px;border:2px solid var(--ink);border-radius:10px;background:var(--bg);color:var(--ink)}
+#q:focus{outline:3px solid var(--hl);outline-offset:1px}
+button{font:inherit;cursor:pointer;color:inherit}
+.go{background:var(--red);color:#fff;border:0;border-radius:10px;padding:0 20px;font-weight:700;font-size:17px;min-height:48px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.chip{border:1.5px solid var(--line);background:var(--bg);border-radius:99px;padding:5px 12px 5px 8px;font-size:14px;display:inline-flex;align-items:center;gap:7px;min-height:34px}
+.chip i{width:14px;height:14px;border-radius:50%;background:var(--c,var(--ink));border:3px solid var(--bg);box-shadow:0 0 0 2px var(--c,var(--ink))}
+.chip b{font-weight:500;color:var(--mute);font-variant-numeric:tabular-nums}
+.chip[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.chip[aria-pressed=true] b{color:inherit;opacity:.75}
+.chip[aria-pressed=true] i{border-color:var(--ink);box-shadow:0 0 0 2px var(--bg)}
+.chip:disabled{opacity:.4;cursor:default}
+.cats .chip{padding-left:12px}
+main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:28px;padding-block:24px 40px;align-items:start}
+.stage{position:sticky;top:12px}
+.screen{position:relative;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden}
+.screen>div,.screen iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.idle{display:grid;place-items:center;color:#fff;text-align:center;padding:20px;background:radial-gradient(circle at 30% 20%,#2a2f3a,#000)}
+.idle p{margin:6px 0 0;color:#b9bfcc;font-size:15px}
+.meta{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.badge{display:inline-flex;align-items:center;gap:6px;color:var(--t,#fff);background:var(--c);border-radius:6px;padding:2px 9px;font-weight:700;font-size:13px}
+.meta a{color:inherit}
+.vt{color:var(--ink);font-weight:500;flex-basis:100%}
+.side{display:grid;gap:18px}
+.word{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.word h2{font-size:clamp(34px,4.4vw,52px);font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:0;overflow-wrap:anywhere}
+.ipa{font-size:18px;color:var(--mute)}
+.count{font-size:15px;color:var(--mute);font-variant-numeric:tabular-nums}
+.sign{border-left:6px solid var(--c,var(--red));padding:4px 0 4px 16px;display:grid;gap:8px}
+.sign p{margin:0}
+.sign .ctx{color:var(--mute);font-size:15px}
+.sign .now{font-size:21px;line-height:1.4;font-weight:500}
+mark{background:var(--hl);color:var(--hlink);border-radius:4px;padding:0 3px;font-weight:700}
+.ctrl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ctrl button{min-height:56px;border:2px solid var(--ink);background:var(--bg);border-radius:12px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px}
+.ctrl button:hover:not(:disabled){background:var(--panel)}
+.ctrl button:active:not(:disabled){transform:translateY(1px)}
+.ctrl button:disabled{opacity:.35;cursor:default}
+.ctrl svg{width:20px;height:20px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.speed{display:inline-flex;border:2px solid var(--ink);border-radius:10px;overflow:hidden}
+.speed button{border:0;background:var(--bg);padding:8px 12px;font-weight:700;min-height:42px;font-variant-numeric:tabular-nums}
+.speed button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.fc{margin-left:auto;background:var(--red);color:#fff;border:0;border-radius:10px;padding:0 16px;min-height:44px;font-weight:700}
+.fc:disabled{opacity:.5;cursor:default}
+.keys{font-size:13px;color:var(--mute)}
+kbd{font:inherit;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px}
+.panel{background:var(--panel);border-radius:14px;padding:18px}
+.panel h3{margin:0 0 8px;font-size:17px}
+.panel p{margin:0 0 10px;color:var(--mute);font-size:15px}
+.sugs{display:flex;flex-wrap:wrap;gap:6px}
+.sugs button{border:1.5px solid var(--line);background:var(--bg);border-radius:8px;padding:5px 11px;font-size:15px;min-height:36px}
+.sugs button:hover{border-color:var(--ink)}
+details{border-top:1px solid var(--line);padding-top:14px}
+summary{cursor:pointer;font-weight:700}
+label{display:block;font-size:15px;margin:12px 0 6px}
+.cfg input{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--mute);border-radius:8px;background:var(--bg);color:var(--ink)}
+.cfg .row{margin-top:8px}
+.btn2{border:1.5px solid var(--ink);background:var(--bg);border-radius:8px;padding:8px 14px;font-weight:700;min-height:40px}
+.small{font-size:14px;color:var(--mute)}
+.load{height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:10px}
+.load i{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:500;max-width:min(92vw,520px);box-shadow:0 6px 20px #0004;z-index:9}
+footer{padding-block:0 32px;color:var(--mute);font-size:14px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);gap:18px;padding-top:14px}.stage{position:static}.screen{border-radius:10px}}
+@media(max-width:600px){.chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-left:calc(-1*max(4vw,16px));margin-right:calc(-1*max(4vw,16px));padding-inline:max(4vw,16px)}.chip{flex:none}.go{padding:0 14px}#q{font-size:17px}.sign .now{font-size:19px}.keys{display:none}.ctrl button{min-height:52px;font-size:15px}.fc{margin-left:0;flex:1}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div class="top">
+   <h1><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="15" cy="15" r="5" fill="#e6261f"/></svg>Ouvir Inglês</h1>
+   <form id="busca" autocomplete="off">
+    <input id="q" type="search" placeholder="Palavra ou expressão em inglês" aria-label="Palavra ou expressão em inglês" enterkeyhint="search" autocapitalize="off" spellcheck="false">
+    <button class="go" type="submit">Ouvir</button>
+   </form>
+  </div>
+  <div class="chips" id="sotaques" aria-label="Sotaques"></div>
+  <div class="chips cats" id="categorias" aria-label="Tipo de vídeo"></div>
+ </div>
+</header>
+
+<div class="wrap">
+ <main>
+  <section class="stage">
+   <div class="screen">
+    <div id="player"></div>
+    <div class="idle" id="idle"><div><strong id="idleT">Carregando o índice…</strong><p id="idleP">Um momento.</p><div class="load"><i id="bar"></i></div></div></div>
+   </div>
+   <div class="meta" id="meta" hidden></div>
+  </section>
+
+  <section class="side">
+   <div>
+    <div class="word"><h2 id="palavra">—</h2><span class="ipa" id="ipa"></span></div>
+    <div class="count" id="contagem">Digite uma palavra e toque em Ouvir.</div>
+   </div>
+
+   <div class="sign" id="placa" hidden>
+    <p class="ctx" id="antes"></p>
+    <p class="now" id="agora"></p>
+    <p class="ctx" id="depois"></p>
+   </div>
+
+   <div class="ctrl">
+    <button id="ant" disabled title="Anterior (seta para a esquerda)"><svg viewBox="0 0 20 20"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Anterior</button>
+    <button id="rep" disabled title="Repetir (R)"><svg viewBox="0 0 20 20"><path d="M4 10a6 6 0 1 0 2-4.5M4 3v3.5h3.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Repetir</button>
+    <button id="prox" disabled title="Próximo (seta para a direita)">Próximo<svg viewBox="0 0 20 20"><path d="m7.5 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+   </div>
+
+   <div class="row">
+    <div class="speed" id="vel" role="group" aria-label="Velocidade">
+     <button data-v="0.5">0,5×</button><button data-v="0.75">0,75×</button><button data-v="1" aria-pressed="true">1×</button>
+    </div>
+    <button class="fc" id="fc" disabled>+ Flashcard</button>
+   </div>
+   <div class="keys">Atalhos: <kbd>←</kbd> <kbd>→</kbd> anterior e próximo · <kbd>R</kbd> repetir · <kbd>/</kbd> buscar</div>
+
+   <div class="panel" id="inicio">
+    <h3>Palavras que costumam enganar</h3>
+    <p>Toque numa delas para ouvir pessoas reais falando.</p>
+    <div class="sugs" id="sugs"></div>
+    <div id="histBox" hidden><h3 style="margin-top:16px">Suas últimas buscas</h3><div class="sugs" id="hist"></div></div>
+   </div>
+
+   <details class="cfg" id="cfg">
+    <summary>Conectar aos Flashcards</summary>
+    <p class="small" style="margin-top:8px">Cole aqui o seu link pessoal do app de Flashcards (o que termina com <b>?k=</b> e a sua chave). Ele fica guardado só neste aparelho; faça isso uma vez em cada aparelho.</p>
+    <label for="fcLink">Link dos Flashcards</label>
+    <input id="fcLink" type="url" placeholder="https://script.google.com/macros/s/…/exec?k=…">
+    <div class="row"><button class="btn2" id="fcSalvar" type="button">Salvar e testar</button><span class="small" id="fcStatus"></span></div>
+   </details>
+  </section>
+ </main>
+ <footer id="rodape"></footer>
+</div>
+<div id="toast" hidden role="status"></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const CORES = {"EUA":"#0a5cff","Reino Unido":"#e6261f","Irlanda":"#00a05a","Austrália":"#ffb400","Nova Zelândia":"#111827","Canadá":"#c8102e","África do Sul":"#007a4d","Índia":"#ff7a00","Nigéria":"#008751","Singapura":"#ef3340","Vários":"#7a5af8"};
+const corDe = s => CORES[s] || "#5b6170";
+const SUGESTOES = ["quality","comfortable","though","thorough","vegetable","schedule","specifically","world","clothes","sixth","determine","colonel","worcestershire","literally","rural","squirrel","I'd rather","kind of","gonna","what do you mean"];
+
+const ls = {get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+
+let canais = [], videos = [];      // videos: [id, titulo, canalIdx, auto, frases[[ds,texto]]]
+let resultados = [], filtrados = [], pos = -1, termo = "", rx = null;
+let filtroSot = ls.get("sot", null), filtroCat = ls.get("cat", null);
+let player = null, playerPronto = false, pendente = null, velocidade = ls.get("vel", 1), timer = null;
+
+/* ---------- utilidades ---------- */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’‘`]/g,"'");
+const fmt = n => n.toLocaleString("pt-BR");
+function toast(msg){const t=$("toast");t.textContent=msg;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,3500)}
+function montarRx(q){
+  const partes = norm(q.trim().toLowerCase()).split(/\s+/).filter(Boolean).map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/'/g,"['’]?"));
+  if(!partes.length) return null;
+  return new RegExp("(^|[^a-z0-9'])(" + partes.join("[\\s,.-]+") + ")(?=$|[^a-z0-9'])","i");
+}
+function destacar(txt){
+  if(!rx) return esc(txt);
+  const n = norm(txt), m = rx.exec(n);
+  if(!m) return esc(txt);
+  const ini = m.index + m[1].length, fim = ini + m[2].length;
+  return esc(txt.slice(0,ini)) + "<mark>" + esc(txt.slice(ini,fim)) + "</mark>" + esc(txt.slice(fim));
+}
+function semente(str){let h=2166136261;for(const c of str){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return ()=>{h=Math.imul(h^h>>>15,2246822507);h=Math.imul(h^h>>>13,3266489909);return((h^=h>>>16)>>>0)/4294967296}}
+
+/* ---------- carregar o índice ---------- */
+async function carregar(){
+  let man;
+  try{ const r = await fetch("dados/indice.json",{cache:"no-store"}); if(!r.ok) throw 0; man = await r.json(); }
+  catch{ semIndice(); return; }
+  canais = man.canais;
+  const total = man.partes.length; let feitos = 0, bytes = 0;
+  const partes = await Promise.all(man.partes.map(async nome => {
+    const r = await fetch("dados/" + nome);
+    const leitor = r.body.getReader(), pedacos = [];
+    for(;;){ const {done,value} = await leitor.read(); if(done) break; pedacos.push(value); bytes += value.length;
+      $("idleP").textContent = (bytes/1e6).toFixed(1).replace(".",",") + " MB recebidos";
+      $("bar").style.width = Math.min(95, (feitos/total)*100 + 100/total*0.8) + "%"; }
+    feitos++; $("bar").style.width = (feitos/total*100) + "%";
+    return JSON.parse(await new Blob(pedacos).text());
+  }));
+  videos = partes.flatMap(p => p.videos);
+  // pré-normaliza o texto para a busca ficar rápida
+  for(const v of videos) for(const f of v[4]) f[2] = norm(f[1].toLowerCase());
+  $("idleT").textContent = "Pronto para ouvir";
+  $("idleP").textContent = fmt(man.videos) + " vídeos · " + fmt(man.frases) + " frases";
+  $("bar").parentNode.hidden = true;
+  $("rodape").textContent = "Índice de " + new Date(man.gerado).toLocaleDateString("pt-BR") + ": " + fmt(man.videos) + " vídeos de " + canais.length + " canais. Legendas automáticas podem ter erros.";
+  desenharFiltros();
+  const h = decodeURIComponent((location.hash||"").slice(1)).replace(/-/g," ").trim();
+  if(h){ $("q").value = h; buscar(h); }
+}
+function semIndice(){
+  $("idleT").textContent = "Índice ainda não criado";
+  $("idleP").textContent = "Rode  python baixar_legendas.py  no computador para baixar as legendas.";
+  $("bar").parentNode.hidden = true;
+  desenharFiltros();
+}
+
+/* ---------- filtros ---------- */
+function contar(){
+  const porSot = {}, porCat = {};
+  for(const r of resultados){ const c = canais[videos[r[0]][2]]; porSot[c[1]] = (porSot[c[1]]||0)+1; porCat[c[2]] = (porCat[c[2]]||0)+1; }
+  return {porSot, porCat};
+}
+function desenharFiltros(){
+  const {porSot, porCat} = contar(), busca = resultados.length > 0;
+  const sots = [...new Set(canais.map(c => c[1]))], cats = [...new Set(canais.map(c => c[2]))];
+  const chip = (grupo, valor, rot, n, cor) => {
+    const ativo = grupo === "sot" ? filtroSot === valor : filtroCat === valor;
+    return `<button class="chip" data-g="${grupo}" data-v="${esc(valor ?? "")}" aria-pressed="${ativo}" ${busca && valor && !n ? "disabled" : ""} ${cor ? `style="--c:${cor}"` : ""}>${cor ? "<i></i>" : ""}${esc(rot)}${busca ? ` <b>${fmt(n||0)}</b>` : ""}</button>`;
+  };
+  $("sotaques").innerHTML = chip("sot", null, "Todos os sotaques", resultados.length, "#14161a") + sots.map(s => chip("sot", s, s, porSot[s], corDe(s))).join("");
+  $("categorias").innerHTML = chip("cat", null, "Tudo", resultados.length) + cats.map(c => chip("cat", c, c, porCat[c])).join("");
+}
+function aoFiltro(e){
+  const b = e.target.closest(".chip"); if(!b || b.disabled) return;
+  const v = b.dataset.v || null;
+  if(b.dataset.g === "sot"){ filtroSot = v; ls.set("sot", v); } else { filtroCat = v; ls.set("cat", v); }
+  desenharFiltros();
+  if(resultados.length){ aplicarFiltros(); ir(0); }
+}
+$("sotaques").onclick = aoFiltro; $("categorias").onclick = aoFiltro;
+
+/* ---------- busca ---------- */
+function buscar(q){
+  q = q.trim(); if(!q) return;
+  termo = q; rx = montarRx(q);
+  $("palavra").textContent = q; $("ipa").textContent = "";
+  if(!videos.length){ $("contagem").textContent = "O índice ainda não foi carregado."; return; }
+  // uma ocorrência por vídeo primeiro, depois as demais; canais intercalados
+  const porCanal = new Map(), extras = [];
+  for(let vi = 0; vi < videos.length; vi++){
+    const fr = videos[vi][4]; let primeira = true;
+    for(let fi = 0; fi < fr.length; fi++){
+      if(!rx.test(fr[fi][2])) continue;
+      if(primeira){ const c = videos[vi][2]; if(!porCanal.has(c)) porCanal.set(c, []); porCanal.get(c).push([vi, fi]); primeira = false; }
+      else extras.push([vi, fi]);
+    }
+  }
+  const rnd = semente(q.toLowerCase()), filas = [...porCanal.values()];
+  for(const f of filas) f.sort(() => rnd() - .5);
+  filas.sort(() => rnd() - .5);
+  resultados = [];
+  for(let i = 0; filas.some(f => i < f.length); i++) for(const f of filas) if(i < f.length) resultados.push(f[i]);
+  resultados.push(...extras.sort(() => rnd() - .5));
+
+  guardarHistorico(q);
+  history.replaceState(null, "", "#" + encodeURIComponent(q.toLowerCase().replace(/\s+/g,"-")));
+  $("inicio").hidden = true;
+  aplicarFiltros(); desenharFiltros(); pronuncia(q);
+  if(!filtrados.length && resultados.length){ filtroSot = null; filtroCat = null; aplicarFiltros(); desenharFiltros(); toast("Nada com esse filtro; mostrando todos os sotaques."); }
+  ir(0);
+}
+function aplicarFiltros(){
+  filtrados = resultados.filter(([vi]) => { const c = canais[videos[vi][2]]; return (!filtroSot || c[1] === filtroSot) && (!filtroCat || c[2] === filtroCat); });
+}
+$("busca").onsubmit = e => { e.preventDefault(); $("q").blur(); buscar($("q").value); };
+
+async function pronuncia(q){
+  if(/\s/.test(q.trim())) return;
+  try{
+    const r = await fetch("https://api.dictionaryapi.dev/api/v2/entries/en/" + encodeURIComponent(q.trim().toLowerCase()));
+    if(!r.ok) return; const d = await r.json();
+    const fon = (d[0].phonetics||[]).map(p => p.text).filter(Boolean);
+    if(termo === q && fon.length) $("ipa").textContent = [...new Set(fon)].slice(0,2).join("  ");
+  }catch{}
+}
+
+/* ---------- player ---------- */
+window.onYouTubeIframeAPIReady = () => {
+  player = new YT.Player("player", { playerVars:{playsinline:1, rel:0, cc_load_policy:0, iv_load_policy:3, modestbranding:1},
+    events:{ onReady(){ playerPronto = true; player.setPlaybackRate(velocidade); if(pendente){ const p = pendente; pendente = null; tocar(p); } },
+             onStateChange(e){ if(e.data === 1){ $("idle").hidden = true; player.setPlaybackRate(velocidade); } } } });
+};
+function tocar({id, inicio}){
+  if(!playerPronto){ pendente = {id, inicio}; return; }
+  player.loadVideoById({videoId:id, startSeconds:inicio});
+}
+function ir(i){
+  clearInterval(timer);
+  if(!filtrados.length){
+    pos = -1; $("placa").hidden = true; $("meta").hidden = true;
+    $("contagem").textContent = rx ? "Não encontrei \u201c" + termo + "\u201d nos vídeos baixados." : "";
+    if(playerPronto) player.stopVideo();
+    $("idle").hidden = false; $("idleT").textContent = "Sem resultados"; $("idleP").textContent = "Tente outra palavra ou baixe mais vídeos.";
+    botoes(); return;
+  }
+  pos = (i + filtrados.length) % filtrados.length;
+  const [vi, fi] = filtrados[pos], v = videos[vi], c = canais[v[2]];
+  const inicio = Math.max(0, v[4][fi][0]/10 - 1.2);
+  $("contagem").textContent = fmt(pos+1) + " de " + fmt(filtrados.length) + (filtrados.length < resultados.length ? " (de " + fmt(resultados.length) + " no total)" : "");
+  document.documentElement.style.setProperty("--c", corDe(c[1]));
+  $("meta").hidden = false;
+  $("meta").innerHTML = `<span class="badge" style="--c:${corDe(c[1])};--t:${["#ffb400","#ff7a00"].includes(corDe(c[1]))?"#14161a":"#fff"}">${esc(c[1])}</span><span>${esc(c[0])}</span><a href="https://www.youtube.com/watch?v=${encodeURIComponent(v[0])}&t=${Math.floor(inicio)}s" target="_blank" rel="noopener">abrir no YouTube</a>${v[3] ? "<span>legenda automática</span>" : ""}<span class="vt">${esc(v[1])}</span>`;
+  mostrarFrase(vi, fi);
+  tocar({id:v[0], inicio});
+  timer = setInterval(() => acompanhar(vi), 250);
+  botoes();
+}
+function mostrarFrase(vi, fi){
+  const fr = videos[vi][4];
+  $("placa").hidden = false;
+  $("antes").textContent = fi > 0 ? fr[fi-1][1] : "";
+  $("agora").innerHTML = destacar(fr[fi][1]);
+  $("depois").textContent = fi < fr.length-1 ? fr[fi+1][1] : "";
+  mostrarFrase.atual = fi;
+}
+function acompanhar(vi){
+  if(!playerPronto || !player.getCurrentTime || player.getPlayerState() !== 1) return;
+  const t = player.getCurrentTime()*10, fr = videos[vi][4];
+  let lo = 0, hi = fr.length-1;
+  while(lo < hi){ const m = (lo+hi+1) >> 1; if(fr[m][0] <= t) lo = m; else hi = m-1; }
+  if(lo !== mostrarFrase.atual) mostrarFrase(vi, lo);
+}
+function botoes(){
+  const tem = pos >= 0;
+  $("ant").disabled = !tem || filtrados.length < 2; $("prox").disabled = !tem || filtrados.length < 2;
+  $("rep").disabled = !tem; $("fc").disabled = !tem;
+}
+$("ant").onclick = () => ir(pos-1);
+$("prox").onclick = () => ir(pos+1);
+$("rep").onclick = () => { if(pos < 0 || !playerPronto) return; const [vi, fi] = filtrados[pos]; player.seekTo(Math.max(0, videos[vi][4][fi][0]/10 - 1.2), true); player.playVideo(); mostrarFrase(vi, fi); };
+
+function marcarVel(){ for(const b of $("vel").children) b.setAttribute("aria-pressed", String(+b.dataset.v === velocidade)); }
+$("vel").onclick = e => { const b = e.target.closest("button"); if(!b) return; velocidade = +b.dataset.v; ls.set("vel", velocidade); marcarVel(); if(playerPronto) player.setPlaybackRate(velocidade); };
+marcarVel();
+
+document.addEventListener("keydown", e => {
+  if(e.target.matches("input,textarea") || e.ctrlKey || e.metaKey || e.altKey) return;
+  if(e.key === "ArrowRight" && !$("prox").disabled){ e.preventDefault(); ir(pos+1); }
+  else if(e.key === "ArrowLeft" && !$("ant").disabled){ e.preventDefault(); ir(pos-1); }
+  else if(e.key.toLowerCase() === "r"){ $("rep").click(); }
+  else if(e.key === "/"){ e.preventDefault(); $("q").focus(); $("q").select(); }
+});
+
+/* ---------- histórico e sugestões ---------- */
+function guardarHistorico(q){ const h = ls.get("hist", []).filter(x => x.toLowerCase() !== q.toLowerCase()); h.unshift(q); ls.set("hist", h.slice(0, 16)); }
+function desenharInicio(){
+  $("sugs").innerHTML = SUGESTOES.map(s => `<button type="button">${esc(s)}</button>`).join("");
+  const h = ls.get("hist", []);
+  $("histBox").hidden = !h.length;
+  $("hist").innerHTML = h.map(s => `<button type="button">${esc(s)}</button>`).join("");
+}
+$("inicio").onclick = e => { const b = e.target.closest(".sugs button"); if(!b) return; $("q").value = b.textContent; buscar(b.textContent); window.scrollTo({top:0, behavior:"smooth"}); };
+desenharInicio();
+
+/* ---------- flashcards ---------- */
+function lerLink(){
+  try{ const u = new URL(ls.get("fcLink", "")); const k = u.searchParams.get("k"); if(!k || !/^https:\/\/script\.google(usercontent)?\.com\//.test(u.href)) return null; u.search = ""; return {url:u.href, key:k}; }
+  catch{ return null; }
+}
+async function enviar(dados){
+  const fc = lerLink(); if(!fc) throw new Error("sem-link");
+  const corpo = JSON.stringify(Object.assign({key:fc.key}, dados));
+  try{
+    const r = await fetch(fc.url, {method:"POST", body:corpo, redirect:"follow"});
+    const j = await r.json();
+    if(!j.ok) throw new Error(j.error || "O app de flashcards recusou o pedido.");
+    return j;
+  }catch(e){
+    if(e instanceof TypeError){ await fetch(fc.url, {method:"POST", body:corpo, mode:"no-cors"}); return {semConfirmacao:true}; }
+    throw e;
+  }
+}
+$("fc").onclick = async () => {
+  if(pos < 0) return;
+  if(!lerLink()){ $("cfg").open = true; $("fcLink").focus(); toast("Primeiro cole o link dos seus Flashcards."); return; }
+  const [vi, fi] = filtrados[pos], v = videos[vi], fr = v[4];
+  let frase = fr[fi][1];
+  if(frase.split(" ").length < 7 && fr[fi+1]) frase += " " + fr[fi+1][1];
+  const t = Math.max(0, Math.floor(fr[fi][0]/10 - 1));
+  const b = $("fc"); b.disabled = true; b.textContent = "Enviando…";
+  try{
+    const r = await enviar({action:"add", word:termo, sentence:frase, source:`https://www.youtube.com/watch?v=${v[0]}&t=${t}s`});
+    if(r.semConfirmacao) toast("Enviado para os Flashcards.");
+    else if(r.duplicate) toast("\u201c" + r.card.word + "\u201d já estava nos seus Flashcards.");
+    else toast("Salvo: " + r.card.word + (r.card.word_pt ? " → " + r.card.word_pt : ""));
+  }catch(e){ toast("Não consegui salvar: " + (e.message === "sem-link" ? "link inválido." : e.message)); }
+  b.textContent = "+ Flashcard"; botoes();
+};
+$("fcLink").value = ls.get("fcLink", "");
+$("fcSalvar").onclick = async () => {
+  ls.set("fcLink", $("fcLink").value.trim());
+  const s = $("fcStatus");
+  if(!lerLink()){ s.textContent = "Esse link não parece o dos Flashcards (precisa ter ?k= no final)."; return; }
+  s.textContent = "Testando…";
+  try{ const r = await enviar({action:"stats"}); s.textContent = r.semConfirmacao ? "Salvo." : "Conectado: " + fmt(r.total) + " cards na sua coleção."; }
+  catch(e){ s.textContent = "Salvei o link, mas o teste falhou: " + e.message; }
+};
+
+/* ---------- YouTube ---------- */
+const tag = document.createElement("script"); tag.src = "https://www.youtube.com/iframe_api"; document.head.append(tag);
+carregar();
+}
+</script>
+</body>
+</html>
