@@ -97,7 +97,12 @@ class Bloqueado(Exception):
     pass
 
 
+class Falhou(Exception):
+    """Erro passageiro: o vídeo fica para a próxima rodada."""
+
+
 def baixar_legenda(api, video_id):
+    from xml.etree.ElementTree import ParseError
     from youtube_transcript_api import _errors as err
 
     sem = (err.NoTranscriptFound, err.TranscriptsDisabled, err.VideoUnavailable,
@@ -108,11 +113,15 @@ def baixar_legenda(api, video_id):
         t = lista.find_transcript(IDIOMAS)
         itens = t.fetch()
     except sem:
-        return {"sem_legenda": True}
+        return {"sem_legenda": True, "quando": time.time()}
     except bloqueio as e:
         raise Bloqueado(type(e).__name__)
     except err.CouldNotRetrieveTranscript:
-        return {"sem_legenda": True}
+        return {"sem_legenda": True, "quando": time.time()}
+    except ParseError:
+        raise Falhou("o YouTube devolveu a legenda vazia")
+    except Exception as e:
+        raise Falhou(type(e).__name__)
 
     frases = []
     for s in itens:
@@ -120,6 +129,18 @@ def baixar_legenda(api, video_id):
         if txt:
             frases.append([round(s.start, 1), txt])
     return {"auto": bool(t.is_generated), "idioma": t.language_code, "frases": frases}
+
+
+def falta(video_id):
+    """Ainda não baixado, ou marcado 'sem legenda' há mais de 7 dias (tenta de novo)."""
+    arq = CACHE_LEG / f"{video_id}.json"
+    if not arq.exists():
+        return True
+    try:
+        r = json.loads(arq.read_text(encoding="utf-8"))
+    except Exception:
+        return True
+    return bool(r.get("sem_legenda")) and time.time() - r.get("quando", 0) > DIAS_LISTA * 86400
 
 
 def baixar(canais, por_canal, atualizar, ao_progresso=None):
@@ -132,7 +153,7 @@ def baixar(canais, por_canal, atualizar, ao_progresso=None):
     fila = []
     for c in canais:
         vids = listar_videos(c, por_canal, atualizar)
-        novos = [v for v in vids if not (CACHE_LEG / f"{v['id']}.json").exists()]
+        novos = [v for v in vids if falta(v["id"])]
         print(f"  {c['nome']:<32} {len(vids):>3} vídeos, {len(novos):>3} para baixar")
         fila += [(c, v) for v in novos]
 
@@ -143,31 +164,65 @@ def baixar(canais, por_canal, atualizar, ao_progresso=None):
     random.Random(42).shuffle(fila)
 
     print(f"\n2) Baixando legendas de {len(fila)} vídeos (dá para parar com Ctrl+C e continuar depois)…")
-    esperas = [5, 15, 30, 60, 60, 60]  # minutos
+    ESPERAS = [5, 15, 30, 60, 60, 60]  # minutos
+    esperas = list(ESPERAS)
     pausa = PAUSA
     feitos = 0
+    falhas = 0          # erros passageiros seguidos
+    seguidos = 0        # vídeos baixados desde o último bloqueio
+    ultimo_sem = None   # último vídeo marcado "sem legenda"
     i = 0
+
+    def esperar():
+        nonlocal esperas, pausa, ultimo_sem
+        # um "sem legenda" logo antes do bloqueio provavelmente já era o bloqueio
+        if ultimo_sem is not None:
+            ultimo_sem.unlink(missing_ok=True)
+            ultimo_sem = None
+        if feitos and ao_progresso:
+            ao_progresso()  # deixa o site pronto com o que já foi baixado
+        if not esperas:
+            print("\n  O YouTube continua bloqueando. Tente de novo daqui a algumas horas:")
+            print("  o script continua de onde parou.")
+            return False
+        espera = esperas.pop(0)
+        pausa = (min(pausa[0] * 1.5, 20), min(pausa[1] * 1.5, 40))  # e vai mais devagar depois
+        volta = time.strftime("%H:%M", time.localtime(time.time() + espera * 60))
+        print(f"\n  O YouTube pediu uma pausa (bloqueio temporário). Esperando {espera} min, até {volta}…")
+        print("  Pode deixar a janela aberta: ele continua sozinho.\n")
+        time.sleep(espera * 60)
+        return True
+
     while i < len(fila):
         canal, v = fila[i]
         try:
             r = baixar_legenda(api, v["id"])
         except Bloqueado:
-            if feitos and ao_progresso:
-                ao_progresso()  # deixa o site pronto com o que já foi baixado
-            if not esperas:
-                print("\n  O YouTube continua bloqueando. Tente de novo daqui a algumas horas:")
-                print("  o script continua de onde parou.")
+            seguidos = 0
+            if not esperar():
                 break
-            espera = esperas.pop(0)
-            pausa = (pausa[0] * 1.5, pausa[1] * 1.5)  # e vai mais devagar depois
-            volta = time.strftime("%H:%M", time.localtime(time.time() + espera * 60))
-            print(f"\n  O YouTube pediu uma pausa (bloqueio temporário). Esperando {espera} min, até {volta}…")
-            print("  Pode deixar a janela aberta: ele continua sozinho.\n")
-            time.sleep(espera * 60)
+            continue
+        except Falhou as e:
+            i += 1
+            falhas += 1
+            print(f"  [{i}/{len(fila)}] {canal['nome'][:20]:<20} {v['titulo'][:50]:<50} pulei ({e})")
+            if falhas >= 3:
+                falhas = 0
+                seguidos = 0
+                if not esperar():
+                    break
+            else:
+                time.sleep(random.uniform(*pausa))
             continue
         r.update({"id": v["id"], "titulo": v["titulo"], "canal": canal["handle"]})
-        (CACHE_LEG / f"{v['id']}.json").write_text(json.dumps(r, ensure_ascii=False), encoding="utf-8")
+        arq = CACHE_LEG / f"{v['id']}.json"
+        arq.write_text(json.dumps(r, ensure_ascii=False), encoding="utf-8")
+        ultimo_sem = arq if r.get("sem_legenda") else None
         feitos += 1
+        falhas = 0
+        seguidos += 1
+        if seguidos >= 50:  # tudo tranquilo de novo: renova a paciência
+            esperas = list(ESPERAS)
         i += 1
         marca = "sem legenda" if r.get("sem_legenda") else f"{len(r['frases'])} frases"
         print(f"  [{i}/{len(fila)}] {canal['nome'][:20]:<20} {v['titulo'][:50]:<50} {marca}")
@@ -284,6 +339,9 @@ def main():
             baixar(alvo, a.por_canal, a.atualizar, lambda: montar_indice(canais, silencioso=True))
         except KeyboardInterrupt:
             print("\n\nInterrompido. O que já foi baixado está guardado.")
+        except Exception as e:
+            print(f"\n\nParei por um erro inesperado ({type(e).__name__}: {str(e)[:150]}).")
+            print("O que já foi baixado está guardado: rode de novo para continuar.")
     montar_indice(canais)
 
 
