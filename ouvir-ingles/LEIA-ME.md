@@ -31,6 +31,20 @@ Para buscar os **vídeos novos** dos canais (o script já faz isso sozinho a cad
 python baixar_legendas.py --atualizar
 ```
 
+### Se o YouTube bloquear muito
+
+O script tem dois caminhos para baixar as legendas. Quando um é bloqueado, ele passa sozinho para o outro (o **caminho 2** usa o yt-dlp). Só faz uma pausa quando os dois estão bloqueados.
+
+Último recurso: usar o seu login do YouTube. O YouTube confia mais em quem está logado:
+
+```
+python baixar_legendas.py --cookies-navegador firefox
+```
+
+- Funciona melhor com o **Firefox** (logado no YouTube). O Chrome e o Edge no Windows costumam não deixar o yt-dlp ler o login.
+- Outra opção: exportar um arquivo `cookies.txt` com uma extensão como "Get cookies.txt LOCALLY" e rodar `python baixar_legendas.py --cookies cookies.txt`.
+- **Cuidado:** o YouTube pode estranhar uma conta fazendo muitos pedidos automáticos. Se puder, use uma conta Google secundária, e não a do YouTube Premium.
+
 ## Passo 2: usar no computador
 
 Dê dois cliques em **`2 - Abrir no computador.bat`**. O site abre em `http://localhost:8000`.

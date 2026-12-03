@@ -34,6 +34,7 @@ DURACAO_MIN = 60          # ignora vídeos com menos de 1 minuto (Shorts, traile
 DURACAO_MAX = 2 * 60 * 60  # e com mais de 2 horas (transmissões ao vivo)
 TAMANHO_PARTE = 6_000_000  # bytes por arquivo do índice
 PAUSA = (6, 12)            # segundos de espera entre um vídeo e outro
+METODO_INICIAL = 1         # 1 = youtube-transcript-api, 2 = yt-dlp
 DIAS_LISTA = 7             # a lista de vídeos de cada canal é atualizada a cada 7 dias
 
 
@@ -41,7 +42,7 @@ def precisa(modulo, pacote):
     try:
         return __import__(modulo)
     except ImportError:
-        print(f"\nFalta instalar o pacote '{pacote}'. Rode:\n\n    python -m pip install -U yt-dlp youtube-transcript-api\n")
+        print(f"\nFalta instalar o pacote '{pacote}'. Rode:\n\n    python -m pip install -U \"yt-dlp[default]\" youtube-transcript-api\n")
         sys.exit(1)
 
 
@@ -131,6 +132,82 @@ def baixar_legenda(api, video_id):
     return {"auto": bool(t.is_generated), "idioma": t.language_code, "frases": frases}
 
 
+COOKIES = {}  # preenchido por --cookies / --cookies-navegador
+
+
+class _Mudo:
+    def debug(self, msg): pass
+    def info(self, msg): pass
+    def warning(self, msg): pass
+    def error(self, msg): pass
+
+
+def opcoes_ytdlp():
+    o = {"quiet": True, "no_warnings": True, "skip_download": True, "logger": _Mudo(),
+         "js_runtimes": {"deno": {}, "node": {}}, "remote_components": ["ejs:github"]}
+    o.update(COOKIES)
+    return o
+
+
+def frases_json3(dados):
+    """Converte a legenda no formato json3 do YouTube em [[segundos, texto], ...]."""
+    frases = []
+    for ev in dados.get("events") or []:
+        if "segs" not in ev or ev.get("aAppend"):
+            continue
+        txt = limpar("".join(s.get("utf8", "") for s in ev["segs"]))
+        if txt:
+            frases.append([round(ev.get("tStartMs", 0) / 1000, 1), txt])
+    return frases
+
+
+def escolher_trilha(info):
+    """Prefere legenda feita por pessoas; senão, a automática original em inglês."""
+    def json3(lista):
+        return next((f["url"] for f in lista or [] if f.get("ext") == "json3" and f.get("url")), None)
+
+    manuais = info.get("subtitles") or {}
+    for lang in IDIOMAS + sorted(k for k in manuais if k.startswith("en")):
+        if json3(manuais.get(lang)):
+            return json3(manuais[lang]), False, lang
+    autos = info.get("automatic_captions") or {}
+    for lang in ["en-orig"] + IDIOMAS:
+        if json3(autos.get(lang)):
+            return json3(autos[lang]), True, lang
+    return None, None, None
+
+
+def baixar_legenda_ytdlp(video_id):
+    yt_dlp = precisa("yt_dlp", "yt-dlp")
+    from yt_dlp.utils import DownloadError
+
+    try:
+        with yt_dlp.YoutubeDL(opcoes_ytdlp()) as ydl:
+            info = ydl.extract_info(f"https://www.youtube.com/watch?v={video_id}", download=False)
+            url, auto, lang = escolher_trilha(info)
+            if not url:
+                return {"sem_legenda": True, "quando": time.time()}
+            corpo = ydl.urlopen(url).read()
+    except DownloadError as e:
+        msg = str(e).lower()
+        if any(x in msg for x in ("not a bot", "sign in to confirm", "429", "too many requests", "rate-limit", "rate limit")):
+            raise Bloqueado("yt-dlp")
+        if any(x in msg for x in ("private", "unavailable", "removed", "members-only", "age", "premieres", "live event")):
+            return {"sem_legenda": True, "quando": time.time()}
+        raise Falhou(str(e).replace("ERROR: ", "")[:80])
+    except Exception as e:
+        if "429" in str(e):
+            raise Bloqueado("yt-dlp")
+        raise Falhou(type(e).__name__)
+    if not corpo.strip():
+        raise Falhou("o YouTube devolveu a legenda vazia")
+    try:
+        frases = frases_json3(json.loads(corpo))
+    except ValueError:
+        raise Falhou("legenda em formato inesperado")
+    return {"auto": auto, "idioma": lang, "frases": frases}
+
+
 def falta(video_id):
     """Ainda não baixado, ou marcado 'sem legenda' há mais de 7 dias (tenta de novo)."""
     arq = CACHE_LEG / f"{video_id}.json"
@@ -171,10 +248,16 @@ def baixar(canais, por_canal, atualizar, ao_progresso=None):
     falhas = 0          # erros passageiros seguidos
     seguidos = 0        # vídeos baixados desde o último bloqueio
     ultimo_sem = None   # último vídeo marcado "sem legenda"
+    metodos = [("caminho 1", lambda vid: baixar_legenda(api, vid)), ("caminho 2 (yt-dlp)", baixar_legenda_ytdlp)]
+    if METODO_INICIAL == 2:
+        metodos.reverse()
+    m = 0               # caminho em uso
+    trocas = 0          # trocas de caminho desde a última pausa
     i = 0
 
     def esperar():
-        nonlocal esperas, pausa, ultimo_sem
+        nonlocal esperas, pausa, ultimo_sem, trocas
+        trocas = 0
         # um "sem legenda" logo antes do bloqueio provavelmente já era o bloqueio
         if ultimo_sem is not None:
             ultimo_sem.unlink(missing_ok=True)
@@ -196,9 +279,14 @@ def baixar(canais, por_canal, atualizar, ao_progresso=None):
     while i < len(fila):
         canal, v = fila[i]
         try:
-            r = baixar_legenda(api, v["id"])
+            r = metodos[m][1](v["id"])
         except Bloqueado:
             seguidos = 0
+            if trocas < len(metodos) - 1:  # antes de esperar, tenta pelo outro caminho
+                trocas += 1
+                m = (m + 1) % len(metodos)
+                print(f"\n  Bloqueado. Tentando pelo {metodos[m][0]}…\n")
+                continue
             if not esperar():
                 break
             continue
@@ -209,7 +297,11 @@ def baixar(canais, por_canal, atualizar, ao_progresso=None):
             if falhas >= 3:
                 falhas = 0
                 seguidos = 0
-                if not esperar():
+                if trocas < len(metodos) - 1:
+                    trocas += 1
+                    m = (m + 1) % len(metodos)
+                    print(f"\n  Muitas falhas seguidas. Tentando pelo {metodos[m][0]}…\n")
+                elif not esperar():
                     break
             else:
                 time.sleep(random.uniform(*pausa))
@@ -220,6 +312,7 @@ def baixar(canais, por_canal, atualizar, ao_progresso=None):
         ultimo_sem = arq if r.get("sem_legenda") else None
         feitos += 1
         falhas = 0
+        trocas = 0
         seguidos += 1
         if seguidos >= 50:  # tudo tranquilo de novo: renova a paciência
             esperas = list(ESPERAS)
@@ -322,6 +415,9 @@ def main():
     p.add_argument("--so-indice", action="store_true", help="só remonta o índice")
     p.add_argument("--atualizar", action="store_true", help="busca vídeos novos mesmo com lista recente")
     p.add_argument("--canal", help="baixa só este canal (handle, ex.: TaskMaster)")
+    p.add_argument("--metodo", type=int, choices=[1, 2], default=1, help="começa pelo caminho 1 ou 2 (yt-dlp)")
+    p.add_argument("--cookies-navegador", metavar="NAVEGADOR", help="usa o login do YouTube deste navegador (firefox, chrome, edge)")
+    p.add_argument("--cookies", metavar="ARQUIVO", help="usa um arquivo cookies.txt exportado do navegador")
     p.add_argument("--servir", action="store_true", help="abre o site no computador")
     p.add_argument("--porta", type=int, default=8000)
     a = p.parse_args()
@@ -329,6 +425,14 @@ def main():
     if a.servir:
         servir(a.porta)
         return
+    global METODO_INICIAL
+    METODO_INICIAL = a.metodo
+    if a.cookies_navegador:
+        COOKIES["cookiesfrombrowser"] = (a.cookies_navegador.lower(),)
+        METODO_INICIAL = 2
+    if a.cookies:
+        COOKIES["cookiefile"] = a.cookies
+        METODO_INICIAL = 2
     canais = ler_canais()
     if not a.so_indice:
         alvo = [c for c in canais if not a.canal or c["handle"].lower() == a.canal.lower().lstrip("@")]
