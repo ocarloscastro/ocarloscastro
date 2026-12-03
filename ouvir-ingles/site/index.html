@@ -59,6 +59,9 @@ main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:28px;
 .word{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
 .word h2{font-size:clamp(34px,4.4vw,52px);font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:0;overflow-wrap:anywhere}
 .ipa{font-size:18px;color:var(--mute)}
+.fora{font-size:15px;color:var(--mute);margin-top:4px}
+.fora a{color:var(--ink);font-weight:500}
+.fora.vazio{background:var(--panel);border-radius:10px;padding:10px 12px;margin-top:10px}
 .count{font-size:15px;color:var(--mute);font-variant-numeric:tabular-nums}
 .sign{border-left:6px solid var(--c,var(--red));padding:4px 0 4px 16px;display:grid;gap:8px}
 .sign p{margin:0}
@@ -133,6 +136,7 @@ footer{padding-block:0 32px;color:var(--mute);font-size:14px}
    <div>
     <div class="word"><h2 id="palavra">—</h2><span class="ipa" id="ipa"></span></div>
     <div class="count" id="contagem">Digite uma palavra e toque em Ouvir.</div>
+    <div class="fora" id="fora" hidden></div>
    </div>
 
    <div class="sign" id="placa" hidden>
@@ -231,13 +235,13 @@ async function carregar(){
   $("idleT").textContent = "Pronto para ouvir";
   $("idleP").textContent = fmt(man.videos) + " vídeos · " + fmt(man.frases) + " frases";
   $("bar").parentNode.hidden = true;
-  $("rodape").textContent = "Índice de " + new Date(man.gerado).toLocaleDateString("pt-BR") + ": " + fmt(man.videos) + " vídeos de " + canais.length + " canais. Legendas automáticas podem ter erros. · Versão 3";
+  $("rodape").textContent = "Índice de " + new Date(man.gerado).toLocaleDateString("pt-BR") + ": " + fmt(man.videos) + " vídeos de " + canais.length + " canais. Legendas automáticas podem ter erros. · Versão 4";
   desenharFiltros();
   const h = decodeURIComponent((location.hash||"").slice(1)).replace(/-/g," ").trim();
   if(h){ $("q").value = h; buscar(h); }
 }
 function semIndice(){
-  $("rodape").textContent = "Versão 3";
+  $("rodape").textContent = "Versão 4";
   $("idleT").textContent = "Índice ainda não criado";
   $("idleP").textContent = "Rode  python baixar_legendas.py  no computador para baixar as legendas.";
   $("bar").parentNode.hidden = true;
@@ -292,6 +296,7 @@ function buscar(q){
   for(let i = 0; filas.some(f => i < f.length); i++) for(const f of filas) if(i < f.length) resultados.push(f[i]);
   resultados.push(...extras.sort(() => rnd() - .5));
 
+  linksFora(q, resultados.length === 0);
   guardarHistorico(q);
   history.replaceState(null, "", "#" + encodeURIComponent(q.toLowerCase().replace(/\s+/g,"-")));
   $("inicio").hidden = true;
@@ -304,6 +309,14 @@ function aplicarFiltros(){
 }
 $("busca").onsubmit = e => { e.preventDefault(); $("q").blur(); buscar($("q").value); };
 
+function linksFora(q, vazio){
+  const w = encodeURIComponent(q.trim().toLowerCase());
+  const cambridge = `<a href="https://dictionary.cambridge.org/pronunciation/english/${w.replace(/%20/g,"-")}" target="_blank" rel="noopener">Cambridge</a> (áudio EUA e Reino Unido)`;
+  const yg = `<a href="https://youglish.com/pronounce/${w}/english" target="_blank" rel="noopener">YouGlish</a>`;
+  $("fora").innerHTML = (vazio ? "Enquanto isso, ouça em " : "Ouça também em ") + cambridge + " ou " + yg + ".";
+  $("fora").classList.toggle("vazio", vazio);
+  $("fora").hidden = false;
+}
 async function pronuncia(q){
   if(/\s/.test(q.trim())) return;
   try{
