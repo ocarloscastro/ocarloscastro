@@ -33,6 +33,7 @@ IDIOMAS = ["en", "en-US", "en-GB", "en-AU", "en-CA", "en-IN", "en-IE", "en-NZ", 
 DURACAO_MIN = 60          # ignora vídeos com menos de 1 minuto (Shorts, trailers)
 DURACAO_MAX = 2 * 60 * 60  # e com mais de 2 horas (transmissões ao vivo)
 TAMANHO_PARTE = 6_000_000  # bytes por arquivo do índice
+PAUSA = (6, 12)            # segundos de espera entre um vídeo e outro
 DIAS_LISTA = 7             # a lista de vídeos de cada canal é atualizada a cada 7 dias
 
 
@@ -109,7 +110,7 @@ def baixar_legenda(api, video_id):
     except sem:
         return {"sem_legenda": True}
     except bloqueio as e:
-        raise Bloqueado(str(e)[:200])
+        raise Bloqueado(type(e).__name__)
     except err.CouldNotRetrieveTranscript:
         return {"sem_legenda": True}
 
@@ -121,7 +122,7 @@ def baixar_legenda(api, video_id):
     return {"auto": bool(t.is_generated), "idioma": t.language_code, "frases": frases}
 
 
-def baixar(canais, por_canal, atualizar):
+def baixar(canais, por_canal, atualizar, ao_progresso=None):
     yta = precisa("youtube_transcript_api", "youtube-transcript-api")
     api = yta.YouTubeTranscriptApi()
     CACHE_CANAIS.mkdir(parents=True, exist_ok=True)
@@ -142,21 +143,27 @@ def baixar(canais, por_canal, atualizar):
     random.Random(42).shuffle(fila)
 
     print(f"\n2) Baixando legendas de {len(fila)} vídeos (dá para parar com Ctrl+C e continuar depois)…")
-    esperas = [120, 300, 900]
+    esperas = [5, 15, 30, 60, 60, 60]  # minutos
+    pausa = PAUSA
     feitos = 0
     i = 0
     while i < len(fila):
         canal, v = fila[i]
         try:
             r = baixar_legenda(api, v["id"])
-        except Bloqueado as e:
+        except Bloqueado:
+            if feitos and ao_progresso:
+                ao_progresso()  # deixa o site pronto com o que já foi baixado
             if not esperas:
                 print("\n  O YouTube continua bloqueando. Tente de novo daqui a algumas horas:")
                 print("  o script continua de onde parou.")
                 break
             espera = esperas.pop(0)
-            print(f"\n  O YouTube pediu uma pausa ({e}). Esperando {espera // 60} min…")
-            time.sleep(espera)
+            pausa = (pausa[0] * 1.5, pausa[1] * 1.5)  # e vai mais devagar depois
+            volta = time.strftime("%H:%M", time.localtime(time.time() + espera * 60))
+            print(f"\n  O YouTube pediu uma pausa (bloqueio temporário). Esperando {espera} min, até {volta}…")
+            print("  Pode deixar a janela aberta: ele continua sozinho.\n")
+            time.sleep(espera * 60)
             continue
         r.update({"id": v["id"], "titulo": v["titulo"], "canal": canal["handle"]})
         (CACHE_LEG / f"{v['id']}.json").write_text(json.dumps(r, ensure_ascii=False), encoding="utf-8")
@@ -164,12 +171,15 @@ def baixar(canais, por_canal, atualizar):
         i += 1
         marca = "sem legenda" if r.get("sem_legenda") else f"{len(r['frases'])} frases"
         print(f"  [{i}/{len(fila)}] {canal['nome'][:20]:<20} {v['titulo'][:50]:<50} {marca}")
-        time.sleep(random.uniform(1.5, 3.5))
+        if ao_progresso and feitos % 25 == 0:
+            ao_progresso()
+        time.sleep(random.uniform(*pausa))
     print(f"\n  {feitos} vídeos baixados nesta rodada.")
 
 
-def montar_indice(canais):
-    print("\n3) Montando o índice do site…")
+def montar_indice(canais, silencioso=False):
+    if not silencioso:
+        print("\n3) Montando o índice do site…")
     pos = {c["handle"].lower(): i for i, c in enumerate(canais)}
     lista_canais = [[c["nome"], c["sotaque"], c["categoria"]] for c in canais]
     videos = []
@@ -220,6 +230,9 @@ def montar_indice(canais):
     }
     (DADOS / "indice.json").write_text(json.dumps(manifesto, ensure_ascii=False, indent=1), encoding="utf-8")
     mb = sum((DADOS / n).stat().st_size for n in nomes) / 1e6
+    if silencioso:
+        print(f"  (site atualizado: {len(videos)} vídeos prontos para busca)")
+        return
     n_frases = f"{total_frases:,}".replace(",", ".")
     print(f"  Pronto: {len(videos)} vídeos, {n_frases} frases, {mb:.1f} MB em {len(nomes)} arquivo(s).".replace(".0 MB", " MB"))
     print(f"  Pasta do site: {SITE}")
@@ -268,7 +281,7 @@ def main():
             print(f"Canal '{a.canal}' não está no canais.csv.")
             return
         try:
-            baixar(alvo, a.por_canal, a.atualizar)
+            baixar(alvo, a.por_canal, a.atualizar, lambda: montar_indice(canais, silencioso=True))
         except KeyboardInterrupt:
             print("\n\nInterrompido. O que já foi baixado está guardado.")
     montar_indice(canais)
