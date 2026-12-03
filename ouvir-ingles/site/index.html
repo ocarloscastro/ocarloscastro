@@ -231,12 +231,13 @@ async function carregar(){
   $("idleT").textContent = "Pronto para ouvir";
   $("idleP").textContent = fmt(man.videos) + " vídeos · " + fmt(man.frases) + " frases";
   $("bar").parentNode.hidden = true;
-  $("rodape").textContent = "Índice de " + new Date(man.gerado).toLocaleDateString("pt-BR") + ": " + fmt(man.videos) + " vídeos de " + canais.length + " canais. Legendas automáticas podem ter erros.";
+  $("rodape").textContent = "Índice de " + new Date(man.gerado).toLocaleDateString("pt-BR") + ": " + fmt(man.videos) + " vídeos de " + canais.length + " canais. Legendas automáticas podem ter erros. · Versão 3";
   desenharFiltros();
   const h = decodeURIComponent((location.hash||"").slice(1)).replace(/-/g," ").trim();
   if(h){ $("q").value = h; buscar(h); }
 }
 function semIndice(){
+  $("rodape").textContent = "Versão 3";
   $("idleT").textContent = "Índice ainda não criado";
   $("idleP").textContent = "Rode  python baixar_legendas.py  no computador para baixar as legendas.";
   $("bar").parentNode.hidden = true;
@@ -358,7 +359,7 @@ function acompanhar(vi){
   const t = player.getCurrentTime()*10, fr = videos[vi][4];
   let lo = 0, hi = fr.length-1;
   while(lo < hi){ const m = (lo+hi+1) >> 1; if(fr[m][0] <= t) lo = m; else hi = m-1; }
-  if(lo !== mostrarFrase.atual) mostrarFrase(vi, lo);
+  if(lo > mostrarFrase.atual) mostrarFrase(vi, lo);  // só avança: começa na frase da palavra
 }
 const ICO_PAUSA = '<path d="M6 4v12M14 4v12" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>';
 const ICO_TOCAR = '<path d="M6 3.5v13l11-6.5z" fill="currentColor"/>';
