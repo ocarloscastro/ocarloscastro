@@ -23,6 +23,7 @@
 --hl:light-dark(#ffe14d,#ffd60a);--hlink:#14161a;--ok:light-dark(#00875a,#34d399)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
 .wrap{max-width:1240px;margin:0 auto;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
@@ -74,6 +75,9 @@ mark{background:var(--hl);color:var(--hlink);border-radius:4px;padding:0 3px;fon
 .speed{display:inline-flex;border:2px solid var(--ink);border-radius:10px;overflow:hidden}
 .speed button{border:0;background:var(--bg);padding:8px 12px;font-weight:700;min-height:42px;font-variant-numeric:tabular-nums}
 .speed button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.pp{display:inline-flex;align-items:center;gap:6px;border:2px solid var(--ink);background:var(--bg);border-radius:10px;padding:0 14px;min-height:46px;font-weight:700}
+.pp svg{width:18px;height:18px}
+.pp:disabled{opacity:.35;cursor:default}
 .fc{margin-left:auto;background:var(--red);color:#fff;border:0;border-radius:10px;padding:0 16px;min-height:44px;font-weight:700}
 .fc:disabled{opacity:.5;cursor:default}
 .keys{font-size:13px;color:var(--mute)}
@@ -147,9 +151,10 @@ footer{padding-block:0 32px;color:var(--mute);font-size:14px}
     <div class="speed" id="vel" role="group" aria-label="Velocidade">
      <button data-v="0.5">0,5×</button><button data-v="0.75">0,75×</button><button data-v="1" aria-pressed="true">1×</button>
     </div>
+    <button class="pp" id="pp" disabled aria-label="Pausar"><svg viewBox="0 0 20 20" id="ppIco"><path d="M6 4v12M14 4v12" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><span id="ppTxt">Pausar</span></button>
     <button class="fc" id="fc" disabled>+ Flashcard</button>
    </div>
-   <div class="keys">Atalhos: <kbd>←</kbd> <kbd>→</kbd> anterior e próximo · <kbd>R</kbd> repetir · <kbd>/</kbd> buscar</div>
+   <div class="keys">Atalhos: <kbd>←</kbd> <kbd>→</kbd> anterior e próximo · <kbd>R</kbd> repetir · <kbd>espaço</kbd> pausar · <kbd>/</kbd> buscar</div>
 
    <div class="panel" id="inicio">
     <h3>Palavras que costumam enganar</h3>
@@ -312,9 +317,10 @@ async function pronuncia(q){
 window.onYouTubeIframeAPIReady = () => {
   player = new YT.Player("player", { playerVars:{playsinline:1, rel:0, cc_load_policy:0, iv_load_policy:3, modestbranding:1},
     events:{ onReady(){ playerPronto = true; player.setPlaybackRate(velocidade); if(pendente){ const p = pendente; pendente = null; tocar(p); } },
-             onStateChange(e){ if(e.data === 1){ $("idle").hidden = true; player.setPlaybackRate(velocidade); } } } });
+             onStateChange(e){ if(e.data === 1){ $("idle").hidden = true; player.setPlaybackRate(velocidade); } marcarPausa(e.data === 1 || e.data === 3); } } });
 };
 function tocar({id, inicio}){
+  $("idle").hidden = true;
   if(!playerPronto){ pendente = {id, inicio}; return; }
   player.loadVideoById({videoId:id, startSeconds:inicio});
 }
@@ -354,8 +360,21 @@ function acompanhar(vi){
   while(lo < hi){ const m = (lo+hi+1) >> 1; if(fr[m][0] <= t) lo = m; else hi = m-1; }
   if(lo !== mostrarFrase.atual) mostrarFrase(vi, lo);
 }
+const ICO_PAUSA = '<path d="M6 4v12M14 4v12" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>';
+const ICO_TOCAR = '<path d="M6 3.5v13l11-6.5z" fill="currentColor"/>';
+function marcarPausa(tocando){
+  $("ppIco").innerHTML = tocando ? ICO_PAUSA : ICO_TOCAR;
+  $("ppTxt").textContent = tocando ? "Pausar" : "Tocar";
+  $("pp").setAttribute("aria-label", tocando ? "Pausar" : "Tocar");
+}
+function alternarPausa(){
+  if(pos < 0 || !playerPronto) return;
+  if(player.getPlayerState() === 1) player.pauseVideo(); else player.playVideo();
+}
+$("pp").onclick = alternarPausa;
 function botoes(){
   const tem = pos >= 0;
+  $("pp").disabled = !tem;
   $("ant").disabled = !tem || filtrados.length < 2; $("prox").disabled = !tem || filtrados.length < 2;
   $("rep").disabled = !tem; $("fc").disabled = !tem;
 }
@@ -372,6 +391,7 @@ document.addEventListener("keydown", e => {
   if(e.key === "ArrowRight" && !$("prox").disabled){ e.preventDefault(); ir(pos+1); }
   else if(e.key === "ArrowLeft" && !$("ant").disabled){ e.preventDefault(); ir(pos-1); }
   else if(e.key.toLowerCase() === "r"){ $("rep").click(); }
+  else if(e.key === " " || e.key.toLowerCase() === "k"){ e.preventDefault(); alternarPausa(); }
   else if(e.key === "/"){ e.preventDefault(); $("q").focus(); $("q").select(); }
 });
 
