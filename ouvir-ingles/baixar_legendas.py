@@ -33,7 +33,9 @@ IDIOMAS = ["en", "en-US", "en-GB", "en-AU", "en-CA", "en-IN", "en-IE", "en-NZ", 
 DURACAO_MIN = 60          # ignora vídeos com menos de 1 minuto (Shorts, trailers)
 DURACAO_MAX = 2 * 60 * 60  # e com mais de 2 horas (transmissões ao vivo)
 TAMANHO_PARTE = 6_000_000  # bytes por arquivo do índice
-PAUSA = (6, 12)            # segundos de espera entre um vídeo e outro
+PAUSA = (40, 90)           # segundos de espera entre um vídeo e outro (sorteado a cada vez)
+CAFE_A_CADA = (15, 30)     # de quantas em quantas legendas faz um intervalo maior
+CAFE = (5, 10)             # minutos desse intervalo maior
 METODO_INICIAL = 1         # 1 = youtube-transcript-api, 2 = yt-dlp
 DIAS_LISTA = 7             # a lista de vídeos de cada canal é atualizada a cada 7 dias
 
@@ -244,6 +246,11 @@ def baixar(canais, por_canal, atualizar, ao_progresso=None):
     ESPERAS = [5, 15, 30, 60, 60, 60]  # minutos
     esperas = list(ESPERAS)
     pausa = PAUSA
+    proximo_cafe = random.randint(*CAFE_A_CADA)
+    media = (PAUSA[0] + PAUSA[1]) / 2 + (sum(CAFE) / 2 * 60) / (sum(CAFE_A_CADA) / 2)
+    horas = len(fila) * (media + 3) / 3600
+    print(f"  Ritmo: uma legenda a cada {PAUSA[0]:.0f} a {PAUSA[1]:.0f} s, com intervalos de vez em quando.")
+    print(f"  Estimativa: cerca de {horas:.0f} h se o YouTube não bloquear.\n")
     feitos = 0
     falhas = 0          # erros passageiros seguidos
     seguidos = 0        # vídeos baixados desde o último bloqueio
@@ -269,7 +276,7 @@ def baixar(canais, por_canal, atualizar, ao_progresso=None):
             print("  o script continua de onde parou.")
             return False
         espera = esperas.pop(0)
-        pausa = (min(pausa[0] * 1.5, 20), min(pausa[1] * 1.5, 40))  # e vai mais devagar depois
+        pausa = (min(pausa[0] * 1.5, PAUSA[0] * 3), min(pausa[1] * 1.5, PAUSA[1] * 3))  # e vai mais devagar depois
         volta = time.strftime("%H:%M", time.localtime(time.time() + espera * 60))
         print(f"\n  O YouTube pediu uma pausa (bloqueio temporário). Esperando {espera} min, até {volta}…")
         print("  Pode deixar a janela aberta: ele continua sozinho.\n")
@@ -321,7 +328,14 @@ def baixar(canais, por_canal, atualizar, ao_progresso=None):
         print(f"  [{i}/{len(fila)}] {canal['nome'][:20]:<20} {v['titulo'][:50]:<50} {marca}")
         if ao_progresso and feitos % 25 == 0:
             ao_progresso()
-        time.sleep(random.uniform(*pausa))
+        if feitos >= proximo_cafe:
+            minutos = random.uniform(*CAFE)
+            volta = time.strftime("%H:%M", time.localtime(time.time() + minutos * 60))
+            print(f"\n  Intervalo para não parecer um robô: {minutos:.0f} min, até {volta}…\n")
+            time.sleep(minutos * 60)
+            proximo_cafe = feitos + random.randint(*CAFE_A_CADA)
+        else:
+            time.sleep(random.uniform(*pausa))
     print(f"\n  {feitos} vídeos baixados nesta rodada.")
 
 
@@ -422,6 +436,7 @@ def main():
     p.add_argument("--so-indice", action="store_true", help="só remonta o índice")
     p.add_argument("--atualizar", action="store_true", help="busca vídeos novos mesmo com lista recente")
     p.add_argument("--canal", help="baixa só este canal (handle, ex.: TaskMaster)")
+    p.add_argument("--pausa", nargs=2, type=float, metavar=("MIN", "MAX"), help="segundos entre legendas (padrão 40 90)")
     p.add_argument("--metodo", type=int, choices=[1, 2], default=1, help="começa pelo caminho 1 ou 2 (yt-dlp)")
     p.add_argument("--cookies-navegador", metavar="NAVEGADOR", help="usa o login do YouTube deste navegador (firefox, chrome, edge)")
     p.add_argument("--cookies", metavar="ARQUIVO", help="usa um arquivo cookies.txt exportado do navegador")
@@ -432,7 +447,9 @@ def main():
     if a.servir:
         servir(a.porta)
         return
-    global METODO_INICIAL
+    global METODO_INICIAL, PAUSA
+    if a.pausa:
+        PAUSA = (min(a.pausa), max(a.pausa))
     METODO_INICIAL = a.metodo
     if a.cookies_navegador:
         COOKIES["cookiesfrombrowser"] = (a.cookies_navegador.lower(),)
