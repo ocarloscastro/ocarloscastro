@@ -20,7 +20,7 @@
 :root{color-scheme:light dark;
 --bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#14161a,#eef0f4);--mute:light-dark(#5b6170,#a2a9b8);
 --line:light-dark(#e3e5ea,#262b35);--panel:light-dark(#f4f5f7,#161a22);--red:light-dark(#e6261f,#ff5a4f);
---hl:light-dark(#ffe14d,#ffd60a);--hlink:#14161a;--ok:light-dark(#00875a,#34d399)}
+--hl:light-dark(#ffe14d,#ffd60a);--forte:light-dark(#f59e0b,#f59e0b);--fraca:light-dark(#cfe8d6,#21412d);--media:light-dark(#9fd3ae,#2f6b45);--fracaTxt:light-dark(#14532d,#d8f3e0);--hlink:#14161a;--ok:light-dark(#00875a,#34d399)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -62,6 +62,13 @@ main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:28px;
 .fora{font-size:15px;color:var(--mute);margin-top:4px}
 .fora a{color:var(--ink);font-weight:500}
 .fora.vazio{background:var(--panel);border-radius:10px;padding:10px 12px;margin-top:10px}
+.fala{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0 6px}
+.fala .pal{display:grid;justify-items:center;gap:2px}
+.fala small{font-size:13px;color:var(--mute);font-weight:500}
+.fala .sil{display:flex;gap:3px}
+.fala span{font-weight:700;font-size:20px;line-height:1;padding:5px 9px 6px;border-radius:9px;background:var(--fraca);color:var(--fracaTxt)}
+.fala span.s1{background:var(--forte);color:#fff}
+.fala span.s2{background:var(--media);color:var(--fracaTxt)}
 .count{font-size:15px;color:var(--mute);font-variant-numeric:tabular-nums}
 .sign{border-left:6px solid var(--c,var(--red));padding:4px 0 4px 16px;display:grid;gap:8px}
 .sign p{margin:0}
@@ -137,6 +144,7 @@ footer{padding-block:0 32px;color:var(--mute);font-size:14px}
   <section class="side">
    <div id="cabeca">
     <div class="word"><h2 id="palavra">—</h2><span class="ipa" id="ipa"></span></div>
+    <div class="fala" id="fala" hidden></div>
     <div class="count" id="contagem">Digite uma palavra e toque em Ouvir.</div>
     <div class="fora" id="fora" hidden></div>
    </div>
@@ -237,13 +245,13 @@ async function carregar(){
   $("idleT").textContent = "Pronto para ouvir";
   $("idleP").textContent = fmt(man.videos) + " vídeos · " + fmt(man.frases) + " frases";
   $("bar").parentNode.hidden = true;
-  $("rodape").textContent = "Índice de " + new Date(man.gerado).toLocaleDateString("pt-BR") + ": " + fmt(man.videos) + " vídeos de " + canais.length + " canais. Legendas automáticas podem ter erros. · Versão 6";
+  $("rodape").textContent = "Índice de " + new Date(man.gerado).toLocaleDateString("pt-BR") + ": " + fmt(man.videos) + " vídeos de " + canais.length + " canais. Legendas automáticas podem ter erros. · Versão 7";
   desenharFiltros();
   const h = decodeURIComponent((location.hash||"").slice(1)).replace(/-/g," ").trim();
   if(h){ $("q").value = h; buscar(h); }
 }
 function semIndice(){
-  $("rodape").textContent = "Versão 6";
+  $("rodape").textContent = "Versão 7";
   $("idleT").textContent = "Índice ainda não criado";
   $("idleP").textContent = "Rode  python baixar_legendas.py  no computador para baixar as legendas.";
   $("bar").parentNode.hidden = true;
@@ -299,6 +307,7 @@ function buscar(q){
   resultados.push(...extras.sort(() => rnd() - .5));
 
   linksFora(q, resultados.length === 0);
+  falaFigurada(q);
   guardarHistorico(q);
   history.replaceState(null, "", "#" + encodeURIComponent(q.toLowerCase().replace(/\s+/g,"-")));
   $("inicio").hidden = true;
@@ -310,6 +319,53 @@ function aplicarFiltros(){
   filtrados = resultados.filter(([vi]) => { const c = canais[videos[vi][2]]; return (!filtroSot || c[1] === filtroSot) && (!filtroCat || c[2] === filtroCat); });
 }
 $("busca").onsubmit = e => { e.preventDefault(); $("q").blur(); buscar($("q").value); };
+
+/* ---------- pronúncia figurada (CMU Pronouncing Dictionary) ---------- */
+const VOG = {AA:"ah",AE:"a",AH:"uh",AO:"aw",AW:"ow",AY:"ai",EH:"eh",ER:"ur",EY:"ay",IH:"i",IY:"ee",OW:"oh",OY:"oy",UH:"u",UW:"oo"};
+const CON = {B:"b",CH:"ch",D:"d",DH:"th",F:"f",G:"g",HH:"h",JH:"j",K:"k",L:"l",M:"m",N:"n",NG:"ng",P:"p",R:"r",S:"s",SH:"sh",T:"t",TH:"th",V:"v",W:"w",Y:"y",Z:"z",ZH:"zh"};
+const ATAQUES = new Set(("P B T D K G F V TH DH S Z SH ZH CH JH HH M N L R W Y P_R B_R T_R D_R K_R G_R F_R TH_R SH_R P_L B_L K_L G_L F_L S_L " +
+  "S_P S_T S_K S_M S_N S_W S_F T_W D_W K_W G_W TH_W S_P_R S_P_L S_T_R S_K_R S_K_W S_K_L P_Y B_Y K_Y G_Y M_Y F_Y V_Y HH_Y N_Y L_Y S_K_Y S_P_Y").split(" "));
+function silabas(fones){
+  const f = fones.split(" "), nuc = [];
+  f.forEach((p, i) => { if(/\d$/.test(p)) nuc.push(i); });
+  if(!nuc.length) return [];
+  const cortes = [0];
+  for(let k = 1; k < nuc.length; k++){
+    const a = nuc[k-1] + 1, b = nuc[k]; let ini = b;
+    for(let x = a; x < b; x++) if(ATAQUES.has(f.slice(x, b).join("_"))){ ini = x; break; }
+    cortes.push(ini);
+  }
+  cortes.push(f.length);
+  return nuc.map((n, k) => {
+    const parte = f.slice(cortes[k], cortes[k+1]); let forte = 0, txt = "";
+    parte.forEach((p, j) => {
+      const m = p.match(/^([A-Z]+)(\d)?$/); if(!m) return;
+      if(m[2] === undefined){ txt += CON[m[1]] || ""; return; }
+      forte = +m[2];
+      const fechada = j < parte.length - 1;
+      txt += m[1] === "ER" && m[2] === "0" ? "er" : m[1] === "EH" && fechada ? "e" : VOG[m[1]];
+    });
+    return {txt, forte};
+  });
+}
+const dicCache = new Map();
+async function fonesDe(palavra){
+  const letra = /^[a-z]/.test(palavra) ? palavra[0] : "_";
+  if(!dicCache.has(letra)) dicCache.set(letra, fetch("pronuncia/" + letra + ".json").then(r => r.ok ? r.json() : {}).catch(() => ({})));
+  return (await dicCache.get(letra))[palavra];
+}
+async function falaFigurada(q){
+  const box = $("fala"); box.hidden = true;
+  const palavras = norm(q.toLowerCase()).split(/\s+/).map(w => w.replace(/^[^a-z']+|[^a-z']+$/g, "")).filter(Boolean).slice(0, 8);
+  if(!palavras.length) return;
+  const grupos = await Promise.all(palavras.map(async w => ({w, sil: silabas((await fonesDe(w)) || "")})));
+  if(termo !== q || !grupos.some(g => g.sil.length)) return;
+  const varias = grupos.length > 1;
+  box.innerHTML = grupos.map(g => `<div class="pal">${varias ? `<small>${esc(g.w)}</small>` : ""}<div class="sil">${
+    g.sil.length ? g.sil.map(x => `<span class="s${x.forte}">${esc(x.txt)}</span>`).join("") : `<span>${esc(g.w)}</span>`}</div></div>`).join("");
+  box.title = "Sílaba laranja: tônica (mais forte)";
+  box.hidden = false;
+}
 
 function linksFora(q, vazio){
   const w = encodeURIComponent(q.trim().toLowerCase());
