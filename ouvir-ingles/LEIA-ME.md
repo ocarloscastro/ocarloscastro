@@ -15,7 +15,7 @@ As legendas precisam ser baixadas do seu computador porque o YouTube bloqueia es
 Dê dois cliques em **`1 - Baixar legendas.bat`**.
 
 - Na primeira vez, ele instala o que precisa (yt-dlp e youtube-transcript-api).
-- Ele baixa **25 vídeos por canal**, cerca de 1.000 vídeos. Isso leva aproximadamente **1 hora**, porque ele espera alguns segundos entre um vídeo e outro para o YouTube não bloquear.
+- Ele baixa **40 vídeos por canal** (são 88 canais). Isso leva **alguns dias**, porque ele espera de 40 a 90 segundos entre um vídeo e outro, e faz pausas maiores de vez em quando, para o YouTube não bloquear.
 - **Pode fechar a janela a qualquer momento.** Na próxima vez, ele continua de onde parou.
 - Se o YouTube pedir uma pausa, o script espera sozinho. Se o bloqueio continuar, tente de novo mais tarde.
 
@@ -44,6 +44,15 @@ python baixar_legendas.py --cookies-navegador firefox
 - Funciona melhor com o **Firefox** (logado no YouTube). O Chrome e o Edge no Windows costumam não deixar o yt-dlp ler o login.
 - Outra opção: exportar um arquivo `cookies.txt` com uma extensão como "Get cookies.txt LOCALLY" e rodar `python baixar_legendas.py --cookies cookies.txt`.
 - **Cuidado:** o YouTube pode estranhar uma conta fazendo muitos pedidos automáticos. Se puder, use uma conta Google secundária, e não a do YouTube Premium.
+
+### Quando o site não achar uma palavra
+
+Dê dois cliques em **`3 - Buscar palavras no YouTube.bat`** e digite as palavras separadas por vírgula, por exemplo `frenemy, draftsmen, gotta love`. Ele procura no YouTube vídeos que explicam essas palavras, baixa as legendas e atualiza o site. Esses vídeos aparecem na categoria **Palavras buscadas**.
+
+O site também ajuda sozinho:
+
+- Se não achar a forma exata, ele mostra **formas parecidas** (plural, passado, -ing: *draftsmen* acha *draftsman*) e avisa.
+- Formas faladas são buscadas juntas: *gotta* acha *got to*, *gonna* acha *going to*, *wanna* acha *want to*.
 
 ## Passo 2: usar no computador
 
@@ -91,7 +100,7 @@ FoilArmsandHog,Foil Arms and Hog,Irlanda,Humor e conversas
 
 - **handle:** o que vem depois do `@` no endereço do canal (`youtube.com/@FoilArmsandHog`).
 - **sotaque:** EUA, Reino Unido, Irlanda, Austrália, Nova Zelândia, Canadá, África do Sul, Índia, Nigéria, Singapura ou Vários. Pode criar outros, como Escócia ou Jamaica.
-- **categoria:** Notícias, Aulas e palestras, Humor e conversas, ou outra que você quiser.
+- **categoria:** Notícias, Aulas e palestras, Humor e conversas, Tecnologia, Filmes e séries, Animes, Pronúncia, ou outra que você quiser.
 
 Depois rode o `1 - Baixar legendas.bat` de novo.
 

@@ -3,7 +3,7 @@ Ouvir Inglês: baixa as legendas dos canais em canais.csv e monta o índice do s
 
 Uso (no terminal, dentro desta pasta):
     python baixar_legendas.py                 baixa o que falta e monta o índice
-    python baixar_legendas.py --por-canal 50  quantos vídeos por canal (padrão 25)
+    python baixar_legendas.py --por-canal 50  quantos vídeos por canal (padrão 40)
     python baixar_legendas.py --so-indice     só remonta o índice com o que já foi baixado
     python baixar_legendas.py --servir        abre o site no seu computador
 
@@ -222,25 +222,50 @@ def falta(video_id):
     return bool(r.get("sem_legenda")) and time.time() - r.get("quando", 0) > DIAS_LISTA * 86400
 
 
-def baixar(canais, por_canal, atualizar, ao_progresso=None):
+BUSCA = {"handle": "_busca", "nome": "Busca no YouTube", "sotaque": "Vários", "categoria": "Palavras buscadas"}
+
+
+def buscar_videos(palavra, n):
+    """Procura no YouTube vídeos sobre a palavra (para palavras que faltaram no índice)."""
+    yt_dlp = precisa("yt_dlp", "yt-dlp")
+    o = opcoes_ytdlp()
+    o.update({"extract_flat": "in_playlist", "skip_download": True})
+    try:
+        with yt_dlp.YoutubeDL(o) as ydl:
+            info = ydl.extract_info(f"ytsearch{n * 3}:{palavra} meaning example english", download=False)
+    except Exception as e:
+        print(f"  ! não consegui buscar \"{palavra}\": {str(e)[:100]}")
+        return []
+    videos = []
+    for v in info.get("entries") or []:
+        d = v.get("duration")
+        if v.get("id") and d and DURACAO_MIN <= d <= DURACAO_MAX:
+            videos.append({"id": v["id"], "titulo": v.get("title") or ""})
+        if len(videos) >= n:
+            break
+    return videos
+
+
+def baixar(canais, por_canal, atualizar, ao_progresso=None, fila=None):
     yta = precisa("youtube_transcript_api", "youtube-transcript-api")
     api = yta.YouTubeTranscriptApi()
     CACHE_CANAIS.mkdir(parents=True, exist_ok=True)
     CACHE_LEG.mkdir(parents=True, exist_ok=True)
 
-    print(f"\n1) Listando vídeos de {len(canais)} canais…")
-    fila = []
-    for c in canais:
-        vids = listar_videos(c, por_canal, atualizar)
-        novos = [v for v in vids if falta(v["id"])]
-        print(f"  {c['nome']:<32} {len(vids):>3} vídeos, {len(novos):>3} para baixar")
-        fila += [(c, v) for v in novos]
+    if fila is None:
+        print(f"\n1) Listando vídeos de {len(canais)} canais…")
+        fila = []
+        for c in canais:
+            vids = listar_videos(c, por_canal, atualizar)
+            novos = [v for v in vids if falta(v["id"])]
+            print(f"  {c['nome']:<32} {len(vids):>3} vídeos, {len(novos):>3} para baixar")
+            fila += [(c, v) for v in novos]
+        # intercala os canais, para que uma interrupção não deixe só um canal pronto
+        random.Random(42).shuffle(fila)
 
     if not fila:
         print("\nNada novo para baixar.")
         return
-    # intercala os canais, para que uma interrupção não deixe só um canal pronto
-    random.Random(42).shuffle(fila)
 
     print(f"\n2) Baixando legendas de {len(fila)} vídeos (dá para parar com Ctrl+C e continuar depois)…")
     ESPERAS = [5, 15, 30, 60, 60, 60]  # minutos
@@ -342,6 +367,7 @@ def baixar(canais, por_canal, atualizar, ao_progresso=None):
 def montar_indice(canais, silencioso=False):
     if not silencioso:
         print("\n3) Montando o índice do site…")
+    canais = list(canais) + [BUSCA]
     pos = {c["handle"].lower(): i for i, c in enumerate(canais)}
     lista_canais = [[c["nome"], c["sotaque"], c["categoria"]] for c in canais]
     videos = []
@@ -359,6 +385,8 @@ def montar_indice(canais, silencioso=False):
     if not videos:
         print("  Ainda não há legendas baixadas.")
         return
+    if not any(v[2] == len(canais) - 1 for v in videos):
+        lista_canais.pop()  # nenhuma palavra buscada ainda: não mostra essa categoria
 
     DADOS.mkdir(parents=True, exist_ok=True)
     for velho in DADOS.glob("parte-*.json"):
@@ -432,9 +460,11 @@ def main():
     except Exception:
         pass
     p = argparse.ArgumentParser(description="Baixa legendas do YouTube e monta o índice do Ouvir Inglês.")
-    p.add_argument("--por-canal", type=int, default=25, help="vídeos por canal (padrão 25)")
+    p.add_argument("--por-canal", type=int, default=40, help="vídeos por canal (padrão 40)")
     p.add_argument("--so-indice", action="store_true", help="só remonta o índice")
     p.add_argument("--atualizar", action="store_true", help="busca vídeos novos mesmo com lista recente")
+    p.add_argument("--palavras", help='procura vídeos com estas palavras, separadas por vírgula (ex.: "frenemy, kind of")')
+    p.add_argument("--por-palavra", type=int, default=12, help="vídeos por palavra buscada (padrão 12)")
     p.add_argument("--canal", help="baixa só este canal (handle, ex.: TaskMaster)")
     p.add_argument("--pausa", nargs=2, type=float, metavar=("MIN", "MAX"), help="segundos entre legendas (padrão 40 90)")
     p.add_argument("--metodo", type=int, choices=[1, 2], default=1, help="começa pelo caminho 1 ou 2 (yt-dlp)")
@@ -458,6 +488,22 @@ def main():
         COOKIES["cookiefile"] = a.cookies
         METODO_INICIAL = 2
     canais = ler_canais()
+    if a.palavras and not a.so_indice:
+        palavras = [w.strip() for w in a.palavras.split(",") if w.strip()]
+        print(f"\n1) Procurando no YouTube vídeos com: {', '.join(palavras)}")
+        fila = []
+        for w in palavras:
+            vids = [v for v in buscar_videos(w, a.por_palavra) if falta(v["id"]) and v["id"] not in {x[1]["id"] for x in fila}]
+            print(f"  {w:<32} {len(vids):>3} vídeos para baixar")
+            fila += [(BUSCA, v) for v in vids]
+        try:
+            baixar(canais, 0, False, lambda: montar_indice(canais, silencioso=True), fila=fila)
+        except KeyboardInterrupt:
+            print("\n\nInterrompido. O que já foi baixado está guardado.")
+        except Exception as e:
+            print(f"\n\nParei por um erro inesperado ({type(e).__name__}: {str(e)[:150]}).")
+        montar_indice(canais)
+        return
     if not a.so_indice:
         alvo = [c for c in canais if not a.canal or c["handle"].lower() == a.canal.lower().lstrip("@")]
         if not alvo:

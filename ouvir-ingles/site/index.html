@@ -200,7 +200,7 @@ const SUGESTOES = ["quality","comfortable","though","thorough","vegetable","sche
 const ls = {get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 
 let canais = [], videos = [];      // videos: [id, titulo, canalIdx, auto, frases[[ds,texto]]]
-let resultados = [], filtrados = [], pos = -1, termo = "", rx = null;
+let resultados = [], filtrados = [], pos = -1, termo = "", rx = null, parecidas = false;
 let filtroSot = ls.get("sot", null), filtroCat = ls.get("cat", null);
 let player = null, playerPronto = false, pendente = null, velocidade = ls.get("vel", 1), timer = null;
 
@@ -209,8 +209,34 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">"
 const norm = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’‘`]/g,"'");
 const fmt = n => n.toLocaleString("pt-BR");
 function toast(msg){const t=$("toast");t.textContent=msg;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,3500)}
-function montarRx(q){
-  const partes = norm(q.trim().toLowerCase()).split(/\s+/).filter(Boolean).map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/'/g,"['’]?"));
+// formas faladas que a legenda automática costuma escrever por extenso (e vice-versa)
+const VARIANTES = {gotta:"got to",gonna:"going to",wanna:"want to",kinda:"kind of",sorta:"sort of",lemme:"let me",gimme:"give me",
+  dunno:"don't know",outta:"out of",hafta:"have to",hasta:"has to",tryna:"trying to",cuz:"because","'cause":"because",gotcha:"got you",whatcha:"what are you",ya:"you"};
+const REVERSO = Object.fromEntries(Object.entries(VARIANTES).map(([a,b]) => [b,a]));
+// formas parecidas de uma palavra (plural, passado, -ing, man/men, y/ies)
+function flexionar(w){
+  const e = x => x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+  if(w.length < 4 || /'/.test(w)) return e(w);
+  if(/m[ae]n$/.test(w)) return e(w.slice(0,-3)) + "m[ae]n";
+  if(/[^aeiou]ies$/.test(w)) return e(w.slice(0,-3)) + "(?:y|ies|ied|ying)";
+  if(/[^aeiou]y$/.test(w)) return e(w.slice(0,-1)) + "(?:y|ies|ied|ying)";
+  if(/ing$/.test(w)) return e(w.slice(0,-3)) + "(?:e|es|ed|ing|s)?";
+  if(/(ed|es)$/.test(w)) return e(w.slice(0,-2)) + "(?:e|es|ed|ing|s)?";
+  if(/[^s]s$/.test(w)) return e(w.slice(0,-1)) + "(?:s|es|ed|ing)?";
+  if(/e$/.test(w)) return e(w.slice(0,-1)) + "(?:e|es|ed|ing)";
+  return e(w) + "(?:s|es|ed|ing)?";
+}
+function montarRx(q, flex){
+  const escapar = w => w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/'/g,"['’]?");
+  const frase = t => t.split(" ").map(escapar).join("[\\s,.-]+");
+  let palavras = norm(q.trim().toLowerCase()).split(/\s+/).filter(Boolean);
+  const partes = [];
+  for(let i = 0; i < palavras.length; i++){
+    const dupla = palavras[i] + " " + (palavras[i+1] || "");
+    if(REVERSO[dupla]){ partes.push("(?:" + frase(dupla) + "|" + escapar(REVERSO[dupla]) + ")"); i++; continue; }
+    const w = palavras[i];
+    partes.push(VARIANTES[w] ? "(?:" + escapar(w) + "|" + frase(VARIANTES[w]) + ")" : flex ? flexionar(w) : escapar(w));
+  }
   if(!partes.length) return null;
   return new RegExp("(^|[^a-z0-9'])(" + partes.join("[\\s,.-]+") + ")(?=$|[^a-z0-9'])","i");
 }
@@ -245,13 +271,13 @@ async function carregar(){
   $("idleT").textContent = "Pronto para ouvir";
   $("idleP").textContent = fmt(man.videos) + " vídeos · " + fmt(man.frases) + " frases";
   $("bar").parentNode.hidden = true;
-  $("rodape").textContent = "Índice de " + new Date(man.gerado).toLocaleDateString("pt-BR") + ": " + fmt(man.videos) + " vídeos de " + canais.length + " canais. Legendas automáticas podem ter erros. · Versão 7";
+  $("rodape").textContent = "Índice de " + new Date(man.gerado).toLocaleDateString("pt-BR") + ": " + fmt(man.videos) + " vídeos de " + canais.length + " canais. Legendas automáticas podem ter erros. · Versão 8";
   desenharFiltros();
   const h = decodeURIComponent((location.hash||"").slice(1)).replace(/-/g," ").trim();
   if(h){ $("q").value = h; buscar(h); }
 }
 function semIndice(){
-  $("rodape").textContent = "Versão 7";
+  $("rodape").textContent = "Versão 8";
   $("idleT").textContent = "Índice ainda não criado";
   $("idleP").textContent = "Rode  python baixar_legendas.py  no computador para baixar as legendas.";
   $("bar").parentNode.hidden = true;
@@ -286,9 +312,23 @@ $("sotaques").onclick = aoFiltro; $("categorias").onclick = aoFiltro;
 /* ---------- busca ---------- */
 function buscar(q){
   q = q.trim(); if(!q) return;
-  termo = q; rx = montarRx(q);
+  termo = q; rx = montarRx(q); parecidas = false;
   $("palavra").textContent = q; $("ipa").textContent = "";
   if(!videos.length){ $("contagem").textContent = "O índice ainda não foi carregado."; return; }
+  juntar(q);
+  // nada com a forma exata: tenta plural, passado, -ing etc.
+  if(!resultados.length){ const r2 = montarRx(q, true); if(r2 && r2.source !== rx.source){ rx = r2; juntar(q); parecidas = resultados.length > 0; } }
+
+  linksFora(q, resultados.length === 0);
+  falaFigurada(q);
+  guardarHistorico(q);
+  history.replaceState(null, "", "#" + encodeURIComponent(q.toLowerCase().replace(/\s+/g,"-")));
+  $("inicio").hidden = true;
+  aplicarFiltros(); desenharFiltros(); pronuncia(q);
+  if(!filtrados.length && resultados.length){ filtroSot = null; filtroCat = null; aplicarFiltros(); desenharFiltros(); toast("Nada com esse filtro; mostrando todos os sotaques."); }
+  ir(0);
+}
+function juntar(q){
   // uma ocorrência por vídeo primeiro, depois as demais; canais intercalados
   const porCanal = new Map(), extras = [];
   for(let vi = 0; vi < videos.length; vi++){
@@ -305,15 +345,6 @@ function buscar(q){
   resultados = [];
   for(let i = 0; filas.some(f => i < f.length); i++) for(const f of filas) if(i < f.length) resultados.push(f[i]);
   resultados.push(...extras.sort(() => rnd() - .5));
-
-  linksFora(q, resultados.length === 0);
-  falaFigurada(q);
-  guardarHistorico(q);
-  history.replaceState(null, "", "#" + encodeURIComponent(q.toLowerCase().replace(/\s+/g,"-")));
-  $("inicio").hidden = true;
-  aplicarFiltros(); desenharFiltros(); pronuncia(q);
-  if(!filtrados.length && resultados.length){ filtroSot = null; filtroCat = null; aplicarFiltros(); desenharFiltros(); toast("Nada com esse filtro; mostrando todos os sotaques."); }
-  ir(0);
 }
 function aplicarFiltros(){
   filtrados = resultados.filter(([vi]) => { const c = canais[videos[vi][2]]; return (!filtroSot || c[1] === filtroSot) && (!filtroCat || c[2] === filtroCat); });
@@ -375,6 +406,43 @@ function linksFora(q, vazio){
   $("fora").classList.toggle("vazio", vazio);
   $("fora").hidden = false;
 }
+/* pronúncia figurada a partir do IPA, para palavras fora do dicionário CMU */
+const IPA = [["tʃ","ch"],["dʒ","j"],["aɪ","ai"],["aʊ","ow"],["eɪ","ay"],["oʊ","oh"],["əʊ","oh"],["ɔɪ","oy"],["ɪə","eer"],["eə","air"],["ɛə","air"],["ʊə","oor"],
+  ["ɝ","ur"],["ɜ","ur"],["ɚ","er"],["ɐ","uh"],["ɒ","ah"],["ɑ","ah"],["æ","a"],["ʌ","uh"],["ə","uh"],["ɔ","aw"],["ɛ","E"],["e","E"],["ɪ","i"],["i","ee"],["ʊ","u"],["u","oo"],["o","oh"],["a","ah"],
+  ["ɹ","r"],["r","r"],["ɾ","d"],["ɫ","l"],["ʔ",""],["ɡ","g"],["g","g"],["ŋ","ng"],["θ","th"],["ð","th"],["ʃ","sh"],["ʒ","zh"],["j","y"],["x","k"],
+  ...[..."bdfhklmnpstvwz"].map(c => [c,c])];
+const VOGAIS_IPA = new Set(["ai","ow","ay","oh","oy","eer","air","oor","ur","er","uh","ah","a","aw","E","i","ee","u","oo"]);
+function silabasIPA(ipa){
+  const limpo = ipa.replace(/[\/\[\]ːˑ.()]/g,"").normalize("NFD").replace(/\p{M}/gu,"").split(/[\s,]/)[0];
+  if(!limpo) return [];
+  // sons com a marca de tonicidade que vem antes deles
+  const sons = []; let marca = 0, i = 0;
+  while(i < limpo.length){
+    const ch = limpo[i];
+    if(ch === "ˈ" || ch === "ˌ"){ marca = ch === "ˈ" ? 1 : 2; i++; continue; }
+    const par = IPA.find(([k]) => limpo.startsWith(k, i));
+    if(par){ sons.push({s: par[1], v: VOGAIS_IPA.has(par[1]), m: marca}); marca = 0; i += par[0].length; } else i++;
+  }
+  // corta as sílabas: entre duas vogais, uma consoante vai para a próxima; num grupo, a primeira fica
+  const vog = sons.map((x, j) => x.v ? j : -1).filter(j => j >= 0);
+  if(!vog.length) return [{txt: sons.map(x => x.s).join(""), forte: 0}];
+  const cortes = [0];
+  for(let k = 1; k < vog.length; k++){
+    const a = vog[k-1], b = vog[k];
+    const marcado = sons.slice(a+1, b+1).findIndex(x => x.m);
+    cortes.push(marcado >= 0 ? a+1+marcado : (b - a - 1 <= 1 ? a + 1 : a + 2));
+  }
+  cortes.push(sons.length);
+  const sil = [];
+  for(let k = 0; k < cortes.length - 1; k++){
+    const parte = sons.slice(cortes[k], cortes[k+1]);
+    const forte = Math.max(0, ...parte.map(x => x.m === 1 ? 1 : x.m === 2 ? 2 : 0));
+    const txt = parte.map((x, j) => x.s === "E" ? (j < parte.length-1 ? "e" : "eh") : x.s).join("");
+    if(txt) sil.push({txt, forte: forte === 2 ? 2 : forte});
+  }
+  return sil;
+}
+
 async function pronuncia(q){
   if(/\s/.test(q.trim())) return;
   try{
@@ -382,6 +450,11 @@ async function pronuncia(q){
     if(!r.ok) return; const d = await r.json();
     const fon = (d[0].phonetics||[]).map(p => p.text).filter(Boolean);
     if(termo === q && fon.length) $("ipa").textContent = [...new Set(fon)].slice(0,2).join("  ");
+    // sem a palavra no dicionário CMU: monta as sílabas a partir do IPA
+    if(termo === q && fon.length && !(await fonesDe(norm(q.trim().toLowerCase())))){
+      const sil = silabasIPA(fon[0]);
+      if(sil.length){ $("fala").innerHTML = `<div class="pal"><div class="sil">${sil.map(x => `<span class="s${x.forte}">${esc(x.txt)}</span>`).join("")}</div></div>`; $("fala").hidden = false; }
+    }
   }catch{}
 }
 
@@ -408,7 +481,7 @@ function ir(i){
   pos = (i + filtrados.length) % filtrados.length;
   const [vi, fi] = filtrados[pos], v = videos[vi], c = canais[v[2]];
   const inicio = Math.max(0, v[4][fi][0]/10 - 1.2);
-  $("contagem").textContent = fmt(pos+1) + " de " + fmt(filtrados.length) + (filtrados.length < resultados.length ? " (de " + fmt(resultados.length) + " no total)" : "");
+  $("contagem").textContent = fmt(pos+1) + " de " + fmt(filtrados.length) + (filtrados.length < resultados.length ? " (de " + fmt(resultados.length) + " no total)" : "") + (parecidas ? " · não achei \u201c" + termo + "\u201d exato; mostrando formas parecidas" : "");
   document.documentElement.style.setProperty("--c", corDe(c[1]));
   $("meta").hidden = false;
   $("meta").innerHTML = `<span class="badge" style="--c:${corDe(c[1])};--t:${["#ffb400","#ff7a00"].includes(corDe(c[1]))?"#14161a":"#fff"}">${esc(c[1])}</span><span>${esc(c[0])}</span><a href="https://www.youtube.com/watch?v=${encodeURIComponent(v[0])}&t=${Math.floor(inicio)}s" target="_blank" rel="noopener">abrir no YouTube</a>${v[3] ? "<span>legenda automática</span>" : ""}<span class="vt">${esc(v[1])}</span>`;
