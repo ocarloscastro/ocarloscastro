@@ -109,9 +109,40 @@ label{display:block;font-size:15px;margin:12px 0 6px}
 .load i{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:500;max-width:min(92vw,520px);box-shadow:0 6px 20px #0004;z-index:9}
 footer{padding-block:0 32px;color:var(--mute);font-size:14px}
+.modos{display:inline-flex;border:2px solid var(--ink);border-radius:10px;overflow:hidden;width:max-content;max-width:100%}
+.modos button{border:0;background:var(--bg);padding:8px 16px;font-weight:700;min-height:44px}
+.modos button+button{border-left:2px solid var(--ink)}
+.modos button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ferr{display:flex;gap:6px;flex-wrap:wrap}
+.mini{border:1.5px solid var(--line);background:var(--bg);border-radius:99px;padding:5px 13px;font-size:14px;min-height:36px;font-weight:500}
+.mini:hover{border-color:var(--ink)}
+.mini[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.sign.oculta:not(.revelada){cursor:pointer}
+.sign.oculta:not(.revelada) p{filter:blur(8px);user-select:none}
+.sign.oculta:not(.revelada)::after{content:"Legenda escondida \00b7  toque para ver";font-size:14px;color:var(--mute)}
+.pmodo{background:var(--panel);border-radius:14px;padding:16px;display:grid;gap:12px}
+.pmodo p{margin:0}
+.pmodo .row{gap:8px}
+#ditTxt{width:100%;font:inherit;font-size:18px;padding:10px 12px;border:2px solid var(--ink);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical}
+#ditTxt:focus{outline:3px solid var(--hl);outline-offset:1px}
+.go.sm{min-height:40px;font-size:16px;padding:0 16px}
+.res{font-size:18px;line-height:1.8;overflow-wrap:anywhere}
+.res .ok{color:var(--ok);font-weight:700}
+.res .falta{color:var(--red);font-weight:700;text-decoration:underline wavy;text-underline-offset:4px}
+.res s{color:var(--mute)}
+.nota{font-weight:800;font-size:19px;margin-bottom:2px}
+.legenda-res{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.chk{display:inline-flex;align-items:center;gap:8px;margin:0;font-size:15px}
+.chk input{width:20px;height:20px;accent-color:var(--red)}
+.gravando{color:var(--red);font-weight:700}
+.combina{margin-top:10px}
+.combina .small{display:block;margin-bottom:6px}
+.combina b{font-weight:500;color:var(--mute);margin-left:5px;font-variant-numeric:tabular-nums}
+.freq{font-size:14px;color:var(--mute);margin-top:2px}
+.freq i{font-style:normal;letter-spacing:2px;color:var(--red);margin-right:4px}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr);gap:16px;padding-top:14px}.stage{position:static}.screen{border-radius:10px}
 .stage,.side{display:contents}
-#cabeca{order:1}.screen{order:2}#placa{order:3}.ctrl{order:4}.side>.row{order:5}#meta{order:6;margin-top:0}.keys{order:7}#inicio{order:8}#cfg{order:9}}
+#cabeca{order:1}.screen{order:2}#modos{order:3}#placa{order:4}#ferr{order:5}.pmodo{order:6}.ctrl{order:7}.side>.row{order:8}#meta{order:9;margin-top:0}.keys{order:10}#inicio{order:11}#cfg{order:12}}
 @media(max-width:600px){.word h2{font-size:34px}.ipa{font-size:16px}.sign{padding-block:2px}.pp{flex:1;justify-content:center}.fc{flex:1 1 100%;margin-left:0;min-height:48px}.chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-left:calc(-1*max(4vw,16px));margin-right:calc(-1*max(4vw,16px));padding-inline:max(4vw,16px)}.chip{flex:none}.go{padding:0 14px}#q{font-size:17px}.sign .now{font-size:19px}.keys{display:none}.ctrl button{min-height:52px;font-size:15px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -146,13 +177,42 @@ footer{padding-block:0 32px;color:var(--mute);font-size:14px}
     <div class="word"><h2 id="palavra">—</h2><span class="ipa" id="ipa"></span></div>
     <div class="fala" id="fala" hidden></div>
     <div class="count" id="contagem">Digite uma palavra e toque em Ouvir.</div>
+    <div class="freq" id="freq" hidden></div>
     <div class="fora" id="fora" hidden></div>
+    <div class="combina" id="combina" hidden><span class="small">Combinações comuns nos seus vídeos:</span><div class="sugs" id="combs"></div></div>
+   </div>
+
+   <div class="modos" id="modos" role="group" aria-label="Modo de estudo">
+    <button data-m="ouvir" aria-pressed="true">Ouvir</button><button data-m="ditado" aria-pressed="false">Ditado</button><button data-m="shadowing" aria-pressed="false">Shadowing</button>
    </div>
 
    <div class="sign" id="placa" hidden>
     <p class="ctx" id="antes"></p>
     <p class="now" id="agora"></p>
     <p class="ctx" id="depois"></p>
+   </div>
+
+   <div class="ferr" id="ferr" hidden>
+    <button class="mini" id="bOcultar" aria-pressed="false">Esconder legenda</button>
+    <button class="mini" id="bCtx" aria-pressed="false">Mais contexto</button>
+    <button class="mini" id="bTrad">Traduzir frase</button>
+    <button class="mini" id="bTour">Tour dos sotaques</button>
+   </div>
+
+   <div class="pmodo" id="pDitado" hidden>
+    <p class="small">Ouça a frase e escreva o que entendeu. Não precisa de pontuação nem de maiúsculas.</p>
+    <textarea id="ditTxt" rows="3" placeholder="Digite o que você ouviu…" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="done"></textarea>
+    <div class="row"><button class="btn2" id="ditOuvir" type="button">Ouvir de novo</button><button class="go sm" id="ditConferir" type="button">Conferir</button><button class="btn2" id="ditProx" type="button">Próxima frase</button><button class="btn2" id="ditAleat" type="button">Frase aleatória</button></div>
+    <div id="ditRes" hidden></div>
+    <p class="small" id="ditStats"></p>
+   </div>
+
+   <div class="pmodo" id="pShadow" hidden>
+    <p class="small">A frase se repete sozinha. Fale junto com o vídeo ou repita na pausa, imitando o ritmo e a entonação.</p>
+    <div class="row"><label class="chk"><input type="checkbox" id="shPausa" checked> Pausa para eu repetir</label><span class="small" id="shStatus"></span></div>
+    <div class="row"><button class="btn2" id="shGravar" type="button">● Gravar minha voz</button><button class="btn2" id="shMinha" type="button" hidden>Ouvir minha voz</button><button class="btn2" id="shAmbos" type="button" hidden>Original e depois eu</button></div>
+    <div class="row"><button class="btn2" id="shProx" type="button">Próxima frase</button><button class="btn2" id="shAleat" type="button">Frase aleatória</button></div>
+    <p class="small">Para gravar, use fone de ouvido. Se aparecer um pedido de acesso ao microfone, toque em Permitir.</p>
    </div>
 
    <div class="ctrl">
@@ -168,7 +228,7 @@ footer{padding-block:0 32px;color:var(--mute);font-size:14px}
     <button class="pp" id="pp" disabled aria-label="Pausar"><svg viewBox="0 0 20 20" id="ppIco"><path d="M6 4v12M14 4v12" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><span id="ppTxt">Pausar</span></button>
     <button class="fc" id="fc" disabled>+ Flashcard</button>
    </div>
-   <div class="keys">Atalhos: <kbd>←</kbd> <kbd>→</kbd> anterior e próximo · <kbd>R</kbd> repetir · <kbd>espaço</kbd> pausar · <kbd>/</kbd> buscar</div>
+   <div class="keys">Atalhos: <kbd>←</kbd> <kbd>→</kbd> anterior e próximo · <kbd>R</kbd> repetir · <kbd>espaço</kbd> pausar · <kbd>/</kbd> buscar · no ditado, <kbd>Enter</kbd> confere</div>
 
    <div class="panel" id="inicio">
     <h3>Palavras que costumam enganar</h3>
@@ -203,6 +263,8 @@ let canais = [], videos = [];      // videos: [id, titulo, canalIdx, auto, frase
 let resultados = [], filtrados = [], pos = -1, termo = "", rx = null, parecidas = false;
 let filtroSot = ls.get("sot", null), filtroCat = ls.get("cat", null);
 let player = null, playerPronto = false, pendente = null, velocidade = ls.get("vel", 1), timer = null;
+let modo = "ouvir", atual = null, tour = null, totalPalavras = 0;
+let ocultar = ls.get("ocultar", false), contexto = ls.get("ctx", false);
 
 /* ---------- utilidades ---------- */
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -247,6 +309,39 @@ function destacar(txt){
   const ini = m.index + m[1].length, fim = ini + m[2].length;
   return esc(txt.slice(0,ini)) + "<mark>" + esc(txt.slice(ini,fim)) + "</mark>" + esc(txt.slice(fim));
 }
+function contarPalavras(s){ let n = 0, dentro = false; for(let i = 0; i < s.length; i++){ const sp = s.charCodeAt(i) <= 32; if(!sp && !dentro) n++; dentro = !sp; } return n; }
+
+/* frase completa (com começo, meio e fim) em volta do trecho fi */
+const TERMINA = /[.?!…]["'”’)\]]*$/;
+function fraseCompleta(vi, fi){
+  const fr = videos[vi][4];
+  const pont = /[.?!]/.test(fr.slice(Math.max(0, fi-4), fi+5).map(f => f[1]).join(" "));
+  let a = fi, b = fi;
+  if(pont){
+    while(a > 0 && fi - a < 4 && !TERMINA.test(fr[a-1][1].trim())) a--;
+    while(b < fr.length-1 && b - fi < 4 && !TERMINA.test(fr[b][1].trim())) b++;
+  }else{
+    // legenda automática sem pontuação: junta os vizinhos até ter um pedaço com sentido
+    if(contarPalavras(fr[fi][1]) < 10 && fi+1 < fr.length) b = fi+1;
+    if(contarPalavras(fr.slice(a, b+1).map(f => f[1]).join(" ")) < 9 && fi > 0) a = fi-1;
+  }
+  const offs = []; let txt = "";
+  for(let k = a; k <= b; k++){ if(txt) txt += " "; offs.push(txt.length); txt += fr[k][1]; }
+  let ini = 0, fim = txt.length;
+  if(pont){
+    const base = offs[fi-a]; let p0 = base, p1 = base + fr[fi][1].length;
+    const m = rx && rx.exec(fr[fi][2]);
+    if(m){ p0 = base + m.index + m[1].length; p1 = p0 + m[2].length; }
+    const re = /[.?!…]["'”’)\]]*\s+/g; let mm;
+    while((mm = re.exec(txt)) && mm.index < p0) ini = mm.index + mm[0].length;
+    re.lastIndex = p1; mm = re.exec(txt); fim = mm ? mm.index + mm[0].length : txt.length;
+    if(contarPalavras(txt.slice(ini, fim)) < 5){ mm = re.exec(txt); if(mm) fim = mm.index + mm[0].length; }
+  }
+  const segDe = c => { let k = 0; while(k+1 < offs.length && offs[k+1] <= c) k++; return a + k; };
+  const kIni = segDe(ini), kFim = segDe(Math.max(ini, fim-1));
+  const t0 = fr[kIni][0], t1 = kFim+1 < fr.length ? fr[kFim+1][0] : fr[kFim][0] + 40;
+  return {texto: txt.slice(ini, fim).replace(/\s+/g, " ").trim(), t0, t1: Math.min(Math.max(t1, t0+10), t0 + 300), pont, a: kIni, b: kFim};
+}
 function semente(str){let h=2166136261;for(const c of str){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return ()=>{h=Math.imul(h^h>>>15,2246822507);h=Math.imul(h^h>>>13,3266489909);return((h^=h>>>16)>>>0)/4294967296}}
 
 /* ---------- carregar o índice ---------- */
@@ -267,17 +362,17 @@ async function carregar(){
   }));
   videos = partes.flatMap(p => p.videos);
   // pré-normaliza o texto para a busca ficar rápida
-  for(const v of videos) for(const f of v[4]) f[2] = norm(f[1].toLowerCase());
+  for(const v of videos) for(const f of v[4]){ f[2] = norm(f[1].toLowerCase()); totalPalavras += contarPalavras(f[2]); }
   $("idleT").textContent = "Pronto para ouvir";
   $("idleP").textContent = fmt(man.videos) + " vídeos · " + fmt(man.frases) + " frases";
   $("bar").parentNode.hidden = true;
-  $("rodape").textContent = "Índice de " + new Date(man.gerado).toLocaleDateString("pt-BR") + ": " + fmt(man.videos) + " vídeos de " + canais.length + " canais. Legendas automáticas podem ter erros. · Versão 8";
+  $("rodape").textContent = "Índice de " + new Date(man.gerado).toLocaleDateString("pt-BR") + ": " + fmt(man.videos) + " vídeos de " + canais.length + " canais. Legendas automáticas podem ter erros. · Versão 9";
   desenharFiltros();
   const h = decodeURIComponent((location.hash||"").slice(1)).replace(/-/g," ").trim();
   if(h){ $("q").value = h; buscar(h); }
 }
 function semIndice(){
-  $("rodape").textContent = "Versão 8";
+  $("rodape").textContent = "Versão 9";
   $("idleT").textContent = "Índice ainda não criado";
   $("idleP").textContent = "Rode  python baixar_legendas.py  no computador para baixar as legendas.";
   $("bar").parentNode.hidden = true;
@@ -312,7 +407,7 @@ $("sotaques").onclick = aoFiltro; $("categorias").onclick = aoFiltro;
 /* ---------- busca ---------- */
 function buscar(q){
   q = q.trim(); if(!q) return;
-  termo = q; rx = montarRx(q); parecidas = false;
+  pararTour(); termo = q; rx = montarRx(q); parecidas = false;
   $("palavra").textContent = q; $("ipa").textContent = "";
   if(!videos.length){ $("contagem").textContent = "O índice ainda não foi carregado."; return; }
   juntar(q);
@@ -320,6 +415,7 @@ function buscar(q){
   if(!resultados.length){ const r2 = montarRx(q, true); if(r2 && r2.source !== rx.source){ rx = r2; juntar(q); parecidas = resultados.length > 0; } }
 
   linksFora(q, resultados.length === 0);
+  desenharFreq(); desenharCombina();
   falaFigurada(q);
   guardarHistorico(q);
   history.replaceState(null, "", "#" + encodeURIComponent(q.toLowerCase().replace(/\s+/g,"-")));
@@ -346,6 +442,45 @@ function juntar(q){
   for(let i = 0; filas.some(f => i < f.length); i++) for(const f of filas) if(i < f.length) resultados.push(f[i]);
   resultados.push(...extras.sort(() => rnd() - .5));
 }
+/* com que frequência a palavra aparece nos vídeos baixados */
+function desenharFreq(){
+  const box = $("freq");
+  if(!resultados.length || parecidas || !totalPalavras){ box.hidden = true; return; }
+  const pm = resultados.length / totalPalavras * 1e6;
+  const [n, rot] = pm >= 200 ? [4, "muito comum"] : pm >= 30 ? [3, "comum"] : pm >= 5 ? [2, "pouco comum"] : [1, "rara"];
+  box.innerHTML = `<i aria-hidden="true">${"●".repeat(n)}${"○".repeat(4-n)}</i>${rot} nos seus vídeos`;
+  box.title = "Cerca de " + (pm >= 10 ? Math.round(pm) : pm.toFixed(1).replace(".", ",")) + " vezes por milhão de palavras (" + fmt(resultados.length) + " trechos em " + fmt(totalPalavras) + " palavras)";
+  box.hidden = false;
+}
+/* palavras que andam juntas com a buscada */
+const COMUNS = new Set(("a an the and or but so if then i you he she it we they me him her us them my your his its our their this that these those " +
+  "is am are was were be been being do does did have has had will would can could should shall may might must just like uh um oh yeah okay ok well " +
+  "really very there here what who which when where why how not no yes all some any i'm you're it's that's don't i've we're they're he's she's").split(" "));
+function desenharCombina(){
+  const box = $("combina"), cont = new Map();
+  const limpa = w => (w || "").replace(/^[^a-z']+|[^a-z']+$/g, "").replace(/^'+|'+$/g, "");
+  const util = w => w && w.length > 1 && !COMUNS.has(w) && !/\d/.test(w);
+  const soma = k => cont.set(k, (cont.get(k) || 0) + 1);
+  for(const [vi, fi] of resultados.slice(0, 4000)){
+    const fr = videos[vi][4], s = fr[fi][2], m = rx.exec(s); if(!m) continue;
+    const ini = m.index + m[1].length, nucleo = m[2].replace(/[^a-z' ]+/g, " ").replace(/\s+/g, " ").trim();
+    // vizinhos (inclusive do trecho anterior e do seguinte), sem atravessar um ponto final
+    let esq = ((fi > 0 ? fr[fi-1][2] : "") + " " + s.slice(0, ini)).split(/\s+/).filter(Boolean);
+    let dir = (s.slice(ini + m[2].length) + " " + (fi+1 < fr.length ? fr[fi+1][2] : "")).split(/\s+/).filter(Boolean);
+    const corteE = esq.findLastIndex(w => /[.?!;:]$/.test(w)); if(corteE >= 0) esq = esq.slice(corteE + 1);
+    if(/^[.?!;:,]/.test(dir[0] || "")) dir = [];
+    const corteD = dir.findIndex(w => /[.?!;:,]$/.test(w)); if(corteD >= 0) dir = dir.slice(0, corteD + 1);
+    if(/[.?!;:,]$/.test(m[2])) dir = [];
+    esq = esq.map(limpa).filter(Boolean); dir = dir.map(limpa).filter(Boolean);
+    const e1 = esq[esq.length-1], e2 = esq[esq.length-2], d1 = dir[0], d2 = dir[1];
+    if(util(e1)) soma(e1 + " " + nucleo); else if(e1 && util(e2)) soma(e2 + " " + e1 + " " + nucleo);
+    if(util(d1)) soma(nucleo + " " + d1); else if(d1 && util(d2) && !COMUNS.has(nucleo)) soma(nucleo + " " + d1 + " " + d2);
+  }
+  const top = [...cont].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  box.hidden = !top.length;
+  $("combs").innerHTML = top.map(([k, n]) => `<button type="button" data-q="${esc(k)}">${esc(k)}<b>${fmt(n)}</b></button>`).join("");
+}
+$("combs").onclick = e => { const b = e.target.closest("button"); if(!b) return; $("q").value = b.dataset.q; buscar(b.dataset.q); };
 function aplicarFiltros(){
   filtrados = resultados.filter(([vi]) => { const c = canais[videos[vi][2]]; return (!filtroSot || c[1] === filtroSot) && (!filtroCat || c[2] === filtroCat); });
 }
@@ -462,48 +597,94 @@ async function pronuncia(q){
 window.onYouTubeIframeAPIReady = () => {
   player = new YT.Player("player", { playerVars:{playsinline:1, rel:0, cc_load_policy:0, iv_load_policy:3, modestbranding:1},
     events:{ onReady(){ playerPronto = true; player.setPlaybackRate(velocidade); if(pendente){ const p = pendente; pendente = null; tocar(p); } },
-             onStateChange(e){ if(e.data === 1){ $("idle").hidden = true; player.setPlaybackRate(velocidade); } marcarPausa(e.data === 1 || e.data === 3); } } });
+             onStateChange(e){
+               if(e.data === 1){ $("idle").hidden = true; player.setPlaybackRate(velocidade); if(ocultar || modo === "ditado") semLegendaYT(); }
+               marcarPausa(e.data === 1 || e.data === 3); } } });
 };
+function semLegendaYT(){ try{ player.unloadModule("captions"); player.unloadModule("cc"); }catch{} }
 function tocar({id, inicio}){
   $("idle").hidden = true;
   if(!playerPronto){ pendente = {id, inicio}; return; }
   player.loadVideoById({videoId:id, startSeconds:inicio});
 }
-function ir(i){
-  clearInterval(timer);
+function ir(i, doTour){
+  if(!doTour) pararTour();
   if(!filtrados.length){
-    pos = -1; $("placa").hidden = true; $("meta").hidden = true;
-    $("contagem").textContent = rx ? "Não encontrei \u201c" + termo + "\u201d nos vídeos baixados." : "";
+    clearInterval(timer); pos = -1; atual = null; pararShadow();
+    $("placa").hidden = true; $("meta").hidden = true; $("ferr").hidden = true;
+    $("contagem").textContent = rx ? "Não encontrei “" + termo + "” nos vídeos baixados." : "";
     if(playerPronto) player.stopVideo();
     $("idle").hidden = false; $("idleT").textContent = "Sem resultados"; $("idleP").textContent = "Tente outra palavra ou baixe mais vídeos.";
     botoes(); return;
   }
   pos = (i + filtrados.length) % filtrados.length;
-  const [vi, fi] = filtrados[pos], v = videos[vi], c = canais[v[2]];
-  const inicio = Math.max(0, v[4][fi][0]/10 - 1.2);
-  $("contagem").textContent = fmt(pos+1) + " de " + fmt(filtrados.length) + (filtrados.length < resultados.length ? " (de " + fmt(resultados.length) + " no total)" : "") + (parecidas ? " · não achei \u201c" + termo + "\u201d exato; mostrando formas parecidas" : "");
+  const [vi, fi] = filtrados[pos];
+  abrirClipe(vi, fi);
+}
+// toca um trecho: no modo Ouvir, a partir da frase; nos outros, só a frase completa
+function abrirClipe(vi, fi){
+  clearInterval(timer); pararShadow();
+  const v = videos[vi], c = canais[v[2]];
+  atual = Object.assign({vi, fi}, fraseCompleta(vi, fi));
+  const curto = modo !== "ouvir" || !!tour;
+  atual.inicio = curto ? Math.max(0, atual.t0/10 - 0.3) : Math.max(0, v[4][fi][0]/10 - 1.2);
+  let cont;
+  if(tour) cont = "Tour dos sotaques: " + c[1] + " (" + (tour.k+1) + " de " + tour.lista.length + ")";
+  else if(pos >= 0) cont = fmt(pos+1) + " de " + fmt(filtrados.length) + (filtrados.length < resultados.length ? " (de " + fmt(resultados.length) + " no total)" : "") + (parecidas ? " · não achei “" + termo + "” exato; mostrando formas parecidas" : "");
+  else cont = "Frase aleatória" + (filtroSot || filtroCat ? " (" + [filtroSot, filtroCat].filter(Boolean).join(", ") + ")" : "");
+  $("contagem").textContent = cont;
   document.documentElement.style.setProperty("--c", corDe(c[1]));
   $("meta").hidden = false;
-  $("meta").innerHTML = `<span class="badge" style="--c:${corDe(c[1])};--t:${["#ffb400","#ff7a00"].includes(corDe(c[1]))?"#14161a":"#fff"}">${esc(c[1])}</span><span>${esc(c[0])}</span><a href="https://www.youtube.com/watch?v=${encodeURIComponent(v[0])}&t=${Math.floor(inicio)}s" target="_blank" rel="noopener">abrir no YouTube</a>${v[3] ? "<span>legenda automática</span>" : ""}<span class="vt">${esc(v[1])}</span>`;
-  mostrarFrase(vi, fi);
-  tocar({id:v[0], inicio});
-  timer = setInterval(() => acompanhar(vi), 250);
+  $("meta").innerHTML = `<span class="badge" style="--c:${corDe(c[1])};--t:${["#ffb400","#ff7a00"].includes(corDe(c[1]))?"#14161a":"#fff"}">${esc(c[1])}</span><span>${esc(c[0])}</span><a href="https://www.youtube.com/watch?v=${encodeURIComponent(v[0])}&t=${Math.floor(atual.inicio)}s" target="_blank" rel="noopener">abrir no YouTube</a>${v[3] ? "<span>legenda automática</span>" : ""}<span class="vt">${esc(v[1])}</span>`;
+  $("placa").classList.remove("revelada");
+  if(modo === "ouvir") mostrarFrase(vi, fi);
+  else if(modo === "shadowing") mostrarSentenca();
+  else { $("placa").hidden = true; $("ditTxt").value = ""; $("ditRes").hidden = true; atual.conferido = false; }
+  if(modo === "shadowing"){ shadow.ativo = true; shadow.voltas = 1; statusShadow(); }
+  $("ferr").hidden = modo === "ditado"; $("bOcultar").hidden = false;
+  $("bCtx").hidden = modo !== "ouvir"; $("bTour").hidden = modo !== "ouvir" || !resultados.length;
+  tocar({id:v[0], inicio:atual.inicio});
+  timer = setInterval(() => acompanhar(vi), 200);
   botoes();
 }
 function mostrarFrase(vi, fi){
-  const fr = videos[vi][4];
+  const fr = videos[vi][4], n = contexto ? 3 : 1;
   $("placa").hidden = false;
-  $("antes").textContent = fi > 0 ? fr[fi-1][1] : "";
+  $("antes").textContent = fr.slice(Math.max(0, fi-n), fi).map(f => f[1]).join(" ");
   $("agora").innerHTML = destacar(fr[fi][1]);
-  $("depois").textContent = fi < fr.length-1 ? fr[fi+1][1] : "";
+  $("depois").textContent = fr.slice(fi+1, fi+1+n).map(f => f[1]).join(" ");
   mostrarFrase.atual = fi;
 }
+function mostrarSentenca(){
+  $("placa").hidden = false;
+  $("antes").textContent = ""; $("depois").textContent = "";
+  $("agora").innerHTML = destacar(atual.texto);
+}
 function acompanhar(vi){
-  if(!playerPronto || !player.getCurrentTime || player.getPlayerState() !== 1) return;
+  if(!atual || !playerPronto || !player.getCurrentTime || player.getPlayerState() !== 1) return;
   const t = player.getCurrentTime()*10, fr = videos[vi][4];
-  let lo = 0, hi = fr.length-1;
-  while(lo < hi){ const m = (lo+hi+1) >> 1; if(fr[m][0] <= t) lo = m; else hi = m-1; }
-  if(lo > mostrarFrase.atual) mostrarFrase(vi, lo);  // só avança: começa na frase da palavra
+  if(modo === "ouvir" && !tour){
+    let lo = 0, hi = fr.length-1;
+    while(lo < hi){ const m = (lo+hi+1) >> 1; if(fr[m][0] <= t) lo = m; else hi = m-1; }
+    if(lo > mostrarFrase.atual) mostrarFrase(vi, lo);  // só avança: começa na frase da palavra
+    return;
+  }
+  if(t >= atual.t1 + 2 && !atual.acabou){ atual.acabou = true; fimDoClipe(); }
+}
+function repetirClipe(){
+  if(!atual || !playerPronto) return;
+  atual.acabou = false;
+  player.seekTo(atual.inicio, true); player.playVideo();
+}
+function fimDoClipe(){
+  player.pauseVideo();
+  if(tour){
+    tour.k++;
+    if(tour.k >= tour.lista.length){ pararTour(); toast("Fim do tour dos sotaques."); botoes(); return; }
+    const t = tour; setTimeout(() => { if(tour === t) ir(t.lista[t.k], true); }, 700);
+    return;
+  }
+  if(modo === "shadowing") fimShadow();
 }
 const ICO_PAUSA = '<path d="M6 4v12M14 4v12" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>';
 const ICO_TOCAR = '<path d="M6 3.5v13l11-6.5z" fill="currentColor"/>';
@@ -513,27 +694,180 @@ function marcarPausa(tocando){
   $("pp").setAttribute("aria-label", tocando ? "Pausar" : "Tocar");
 }
 function alternarPausa(){
-  if(pos < 0 || !playerPronto) return;
-  if(player.getPlayerState() === 1) player.pauseVideo(); else player.playVideo();
+  if(!atual || !playerPronto) return;
+  if(player.getPlayerState() === 1){ player.pauseVideo(); pararEspera(); }
+  else if(atual.acabou) repetirClipe(); else player.playVideo();
 }
 $("pp").onclick = alternarPausa;
 function botoes(){
-  const tem = pos >= 0;
-  $("pp").disabled = !tem;
-  $("ant").disabled = !tem || filtrados.length < 2; $("prox").disabled = !tem || filtrados.length < 2;
-  $("rep").disabled = !tem; $("fc").disabled = !tem;
+  const tem = !!atual, busca = pos >= 0 && filtrados.length > 1;
+  $("pp").disabled = !tem; $("rep").disabled = !tem;
+  $("ant").disabled = !tem || !busca;
+  $("prox").disabled = !tem || (modo === "ouvir" && !busca && !tour);
+  $("fc").disabled = !tem || pos < 0 || !termo;
 }
+function proxClipe(){ if(pos >= 0 && filtrados.length) ir(pos+1); else aleatoria(); }
 $("ant").onclick = () => ir(pos-1);
-$("prox").onclick = () => ir(pos+1);
-$("rep").onclick = () => { if(pos < 0 || !playerPronto) return; const [vi, fi] = filtrados[pos]; player.seekTo(Math.max(0, videos[vi][4][fi][0]/10 - 1.2), true); player.playVideo(); mostrarFrase(vi, fi); };
+$("prox").onclick = () => {
+  if(tour){ tour.k++; if(tour.k >= tour.lista.length){ pararTour(); toast("Fim do tour dos sotaques."); botoes(); } else ir(tour.lista[tour.k], true); return; }
+  if(modo === "ouvir") ir(pos+1); else proxClipe();
+};
+$("rep").onclick = () => {
+  if(!atual || !playerPronto) return;
+  if(modo === "ouvir" && !tour){ player.seekTo(atual.inicio, true); player.playVideo(); mostrarFrase(atual.vi, atual.fi); }
+  else { pararEspera(); if(modo === "shadowing") shadow.ativo = true; repetirClipe(); }
+};
 
 function marcarVel(){ for(const b of $("vel").children) b.setAttribute("aria-pressed", String(+b.dataset.v === velocidade)); }
 $("vel").onclick = e => { const b = e.target.closest("button"); if(!b) return; velocidade = +b.dataset.v; ls.set("vel", velocidade); marcarVel(); if(playerPronto) player.setPlaybackRate(velocidade); };
 marcarVel();
 
+/* ---------- frase aleatória (para ditado e shadowing sem busca) ---------- */
+function aleatoria(){
+  const ok = [];
+  for(let i = 0; i < videos.length; i++){ const c = canais[videos[i][2]]; if((!filtroSot || c[1] === filtroSot) && (!filtroCat || c[2] === filtroCat)) ok.push(i); }
+  if(!ok.length){ toast(videos.length ? "Nenhum vídeo com esses filtros." : "O índice ainda não foi carregado."); return; }
+  const manuais = ok.filter(i => !videos[i][3]);  // legendas feitas por pessoas têm pontuação
+  let melhor = null;
+  for(let k = 0; k < 60; k++){
+    const pool = manuais.length && k < 45 ? manuais : ok, vi = pool[Math.floor(Math.random()*pool.length)], fr = videos[vi][4];
+    if(fr.length < 4) continue;
+    const fi = 1 + Math.floor(Math.random()*(fr.length-2)), f = fraseCompleta(vi, fi), n = contarPalavras(f.texto);
+    if(!melhor) melhor = [vi, fi];
+    if(n >= 6 && n <= 24 && f.pont){ melhor = [vi, fi]; break; }
+  }
+  if(!melhor) return;
+  pos = -1; pararTour(); abrirClipe(melhor[0], melhor[1]);
+}
+
+/* ---------- modos: Ouvir, Ditado, Shadowing ---------- */
+function mudarModo(m){
+  if(m === modo) return;
+  pararTour(); pararShadow(); soltarMicrofone();
+  modo = m;
+  for(const b of $("modos").children) b.setAttribute("aria-pressed", String(b.dataset.m === m));
+  $("pDitado").hidden = m !== "ditado"; $("pShadow").hidden = m !== "shadowing";
+  if(atual) abrirClipe(atual.vi, atual.fi);
+  else if(m !== "ouvir" && videos.length) aleatoria();
+  if(m === "ditado"){ desenharStats(); if(matchMedia("(pointer:fine)").matches) $("ditTxt").focus(); }
+  botoes();
+}
+$("modos").onclick = e => { const b = e.target.closest("button"); if(b) mudarModo(b.dataset.m); };
+
+/* ---------- ditado ---------- */
+const NUMEROS = ["zero","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen","twenty"];
+const HESITACAO = new Set(["uh","um","uhm","umm","er","erm","ah","hmm","mm","mhm","eh"]);
+function tokens(s){
+  const out = [];
+  for(let w of norm(s.toLowerCase()).replace(/\[[^\]]*\]|\([^)]*\)/g, " ").split(/[^a-z0-9']+/)){
+    w = w.replace(/^'+|'+$/g, "");
+    if(!w || HESITACAO.has(w)) continue;
+    if(/^\d+$/.test(w) && +w <= 20) out.push(NUMEROS[+w]);
+    else if(VARIANTES[w]) out.push(...VARIANTES[w].split(" "));
+    else out.push(w);
+  }
+  return out;
+}
+function comparar(ref, dig){
+  const n = ref.length, m = dig.length, L = Array.from({length:n+1}, () => new Uint16Array(m+1));
+  for(let i = n-1; i >= 0; i--) for(let j = m-1; j >= 0; j--) L[i][j] = ref[i] === dig[j] ? L[i+1][j+1] + 1 : Math.max(L[i+1][j], L[i][j+1]);
+  const ops = []; let i = 0, j = 0;
+  while(i < n || j < m){
+    if(i < n && j < m && ref[i] === dig[j]){ ops.push(["ok", ref[i]]); i++; j++; }
+    else if(j < m && (i >= n || L[i][j+1] >= L[i+1][j])){ ops.push(["extra", dig[j]]); j++; }
+    else { ops.push(["falta", ref[i]]); i++; }
+  }
+  return {ops, acertos: L[0][0], total: n};
+}
+function conferir(){
+  if(!atual) return;
+  const ref = tokens(atual.texto), dig = tokens($("ditTxt").value);
+  if(!ref.length){ toast("Essa frase não tem palavras para conferir. Tente a próxima."); return; }
+  const {ops, acertos, total} = comparar(ref, dig), pct = Math.round(acertos / total * 100);
+  const frase = pct === 100 ? "Perfeito!" : pct >= 80 ? "Muito bom!" : pct >= 50 ? "Bom começo." : "Essa foi difícil. Ouça de novo, mais devagar.";
+  $("ditRes").innerHTML = `<div class="nota">${pct}% · ${frase}</div><p class="small">Você acertou ${acertos} de ${total} palavras.</p>
+    <div class="res">${ops.map(([t, w]) => t === "ok" ? `<span class="ok">${esc(w)}</span>` : t === "falta" ? `<span class="falta">${esc(w)}</span>` : `<s>${esc(w)}</s>`).join(" ")}</div>
+    <div class="legenda-res"><span><b class="ok" style="color:var(--ok)">verde</b>: acertou</span><span><b style="color:var(--red)">vermelho</b>: faltou</span><span><s>riscado</s>: escreveu a mais ou diferente</span></div>`;
+  $("ditRes").hidden = false;
+  mostrarSentenca(); $("placa").classList.add("revelada");
+  $("ferr").hidden = false; $("bCtx").hidden = true; $("bTour").hidden = true; $("bOcultar").hidden = true;
+  if(!atual.conferido && dig.length){ atual.conferido = true; const st = ls.get("ditStats", {n:0, soma:0}); st.n++; st.soma += pct; ls.set("ditStats", st); desenharStats(); }
+}
+function desenharStats(){ const st = ls.get("ditStats", {n:0, soma:0}); $("ditStats").textContent = st.n ? `Você já fez ${fmt(st.n)} ditado${st.n > 1 ? "s" : ""} neste aparelho · média de ${Math.round(st.soma / st.n)}% de acerto.` : ""; }
+$("ditConferir").onclick = conferir;
+$("ditOuvir").onclick = () => repetirClipe();
+$("ditProx").onclick = () => proxClipe();
+$("ditAleat").onclick = () => aleatoria();
+$("ditTxt").addEventListener("keydown", e => { if(e.key === "Enter" && !e.shiftKey){ e.preventDefault(); conferir(); } });
+
+/* ---------- shadowing ---------- */
+const shadow = {ativo:false, voltas:0, espera:null, depois:null};
+function statusShadow(txt){ $("shStatus").textContent = txt || (shadow.ativo ? "Repetição " + shadow.voltas : ""); }
+function pararEspera(){ clearTimeout(shadow.espera); shadow.espera = null; }
+function pararShadow(){ pararEspera(); shadow.ativo = false; shadow.depois = null; statusShadow(""); }
+function fimShadow(){
+  if(shadow.depois){ const f = shadow.depois; shadow.depois = null; f(); return; }
+  if(!shadow.ativo) return;
+  const seg = (atual.t1 - atual.t0) / 10 / velocidade;
+  const pausa = $("shPausa").checked ? Math.min(12000, seg * 1100 + 900) : 400;
+  if($("shPausa").checked) statusShadow("Sua vez: repita em voz alta…");
+  shadow.espera = setTimeout(() => { shadow.espera = null; shadow.voltas++; statusShadow(); repetirClipe(); }, pausa);
+}
+let gravador = null, microfone = null, minhaVoz = null, audio = null;
+function soltarMicrofone(){
+  if(gravador && gravador.state === "recording") gravador.stop();
+  if(microfone){ microfone.getTracks().forEach(t => t.stop()); microfone = null; }
+}
+$("shGravar").onclick = async () => {
+  if(gravador && gravador.state === "recording"){ gravador.stop(); return; }
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder){ toast("Para gravar, abra o site pelo endereço https (Cloudflare) ou pelo localhost."); return; }
+  try{ microfone = microfone || await navigator.mediaDevices.getUserMedia({audio:true}); }
+  catch{ toast("Não consegui usar o microfone. Verifique a permissão do navegador."); return; }
+  pararShadow(); if(playerPronto) player.pauseVideo();
+  const partes = []; gravador = new MediaRecorder(microfone);
+  gravador.ondataavailable = e => { if(e.data.size) partes.push(e.data); };
+  gravador.onstop = () => {
+    clearTimeout(gravador.limite);
+    if(minhaVoz) URL.revokeObjectURL(minhaVoz);
+    minhaVoz = URL.createObjectURL(new Blob(partes, {type: gravador.mimeType || "audio/webm"}));
+    $("shGravar").textContent = "● Gravar de novo"; $("shGravar").classList.remove("gravando");
+    $("shMinha").hidden = false; $("shAmbos").hidden = false;
+    statusShadow("Gravado. Compare com o original.");
+  };
+  gravador.start(); gravador.limite = setTimeout(() => gravador.state === "recording" && gravador.stop(), 30000);
+  $("shGravar").textContent = "■ Parar gravação"; $("shGravar").classList.add("gravando");
+  statusShadow("Gravando… fale a frase e toque em Parar.");
+};
+function tocarMinhaVoz(){ if(!minhaVoz) return; if(audio) audio.pause(); audio = new Audio(minhaVoz); audio.play(); statusShadow("Sua voz"); }
+$("shMinha").onclick = () => { pararShadow(); if(playerPronto) player.pauseVideo(); tocarMinhaVoz(); };
+$("shAmbos").onclick = () => { pararShadow(); statusShadow("Original…"); shadow.depois = () => { statusShadow("Agora você…"); tocarMinhaVoz(); }; repetirClipe(); };
+$("shProx").onclick = () => proxClipe();
+$("shAleat").onclick = () => aleatoria();
+
+/* ---------- legenda escondida, contexto, tradução e tour ---------- */
+function marcarFerr(){
+  $("bOcultar").setAttribute("aria-pressed", String(ocultar)); $("bOcultar").textContent = ocultar ? "Legenda escondida" : "Esconder legenda";
+  $("bCtx").setAttribute("aria-pressed", String(contexto));
+  $("placa").classList.toggle("oculta", ocultar);
+}
+$("bOcultar").onclick = () => { ocultar = !ocultar; ls.set("ocultar", ocultar); $("placa").classList.remove("revelada"); marcarFerr(); if(ocultar && playerPronto) semLegendaYT(); };
+$("placa").onclick = () => $("placa").classList.add("revelada");
+$("bCtx").onclick = () => { contexto = !contexto; ls.set("ctx", contexto); marcarFerr(); if(atual && modo === "ouvir") mostrarFrase(atual.vi, mostrarFrase.atual ?? atual.fi); };
+$("bTrad").onclick = () => { if(atual) window.open("https://translate.google.com/?sl=en&tl=pt&op=translate&text=" + encodeURIComponent(atual.texto), "_blank", "noopener"); };
+marcarFerr();
+function pararTour(){ tour = null; }
+$("bTour").onclick = () => {
+  if(!resultados.length){ toast("Busque uma palavra primeiro."); return; }
+  if(filtroSot){ filtroSot = null; ls.set("sot", null); aplicarFiltros(); desenharFiltros(); }
+  const vistos = new Set(), lista = [];
+  filtrados.forEach(([vi], i) => { const s = canais[videos[vi][2]][1]; if(s !== "Vários" && !vistos.has(s)){ vistos.add(s); lista.push(i); } });
+  if(lista.length < 2){ toast("Só achei essa palavra em um sotaque por enquanto."); return; }
+  tour = {lista, k:0}; ir(lista[0], true);
+};
+
 document.addEventListener("keydown", e => {
   if(e.target.matches("input,textarea") || e.ctrlKey || e.metaKey || e.altKey) return;
-  if(e.key === "ArrowRight" && !$("prox").disabled){ e.preventDefault(); ir(pos+1); }
+  if(e.key === "ArrowRight" && !$("prox").disabled){ e.preventDefault(); $("prox").click(); }
   else if(e.key === "ArrowLeft" && !$("ant").disabled){ e.preventDefault(); ir(pos-1); }
   else if(e.key.toLowerCase() === "r"){ $("rep").click(); }
   else if(e.key === " " || e.key.toLowerCase() === "k"){ e.preventDefault(); alternarPausa(); }
@@ -570,12 +904,10 @@ async function enviar(dados){
   }
 }
 $("fc").onclick = async () => {
-  if(pos < 0) return;
+  if(pos < 0 || !atual) return;
   if(!lerLink()){ $("cfg").open = true; $("fcLink").focus(); toast("Primeiro cole o link dos seus Flashcards."); return; }
-  const [vi, fi] = filtrados[pos], v = videos[vi], fr = v[4];
-  let frase = fr[fi][1];
-  if(frase.split(" ").length < 7 && fr[fi+1]) frase += " " + fr[fi+1][1];
-  const t = Math.max(0, Math.floor(fr[fi][0]/10 - 1));
+  const v = videos[atual.vi], frase = atual.texto.split(" ").slice(0, 60).join(" ");
+  const t = Math.max(0, Math.floor(atual.t0/10 - 1));
   const b = $("fc"); b.disabled = true; b.textContent = "Enviando…";
   try{
     const r = await enviar({action:"add", word:termo, sentence:frase, source:`https://www.youtube.com/watch?v=${v[0]}&t=${t}s`});

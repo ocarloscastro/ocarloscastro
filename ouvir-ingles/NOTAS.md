@@ -22,7 +22,7 @@ São duas metades separadas:
 | `2 - Abrir no computador.bat` | Roda `--servir` (site em `localhost:8000` e na rede Wi-Fi). |
 | `3 - Buscar palavras no YouTube.bat` | Pede palavras e roda `--palavras` com os cookies do Firefox. |
 | `ferramentas/gerar_pronuncia.py` | Gera `site/pronuncia/*.json` a partir do `cmudict.dict` (CMU Pronouncing Dictionary). Só precisa rodar de novo para trocar a versão do dicionário. |
-| `site/index.html` | O site inteiro: HTML, CSS e JavaScript num só arquivo. A versão aparece no rodapé (hoje: **Versão 8**). |
+| `site/index.html` | O site inteiro: HTML, CSS e JavaScript num só arquivo. A versão aparece no rodapé (hoje: **Versão 9**). |
 | `site/pronuncia/<letra>.json` | Pronúncias do CMU em ARPAbet, uma por palavra, separadas por letra inicial para o site baixar só o pedaço necessário. Tem a licença em `LICENSE-cmudict.txt`. |
 | `site/manifest.webmanifest`, `site/icone.svg` | Permitem "Adicionar à tela inicial" no celular. |
 | `cache/` (fora do git) | `cache/canais/`: lista de vídeos de cada canal. `cache/legendas/<id>.json`: legenda de cada vídeo, ou a marca de "sem legenda". É o que permite parar e continuar. |
@@ -58,6 +58,12 @@ São duas metades separadas:
    - formas parecidas quando não há resultado exato;
    - variantes faladas (*gotta* ↔ *got to* etc.);
    - modo `--palavras`.
+9. **Modos de estudo** (versão 9, 5/12/2026):
+   - Ditado (com média de acerto guardada no aparelho);
+   - Shadowing com gravação da voz;
+   - combinações comuns e frequência da palavra;
+   - esconder legenda, mais contexto, traduzir frase e tour dos sotaques;
+   - o Flashcard passou a levar a frase completa.
 8. **88 canais.** Os 42 primeiros: notícias, aulas e humor. Os 46 novos, conferidos no YouTube em dezembro de 2026: tecnologia, humor, filmes e séries, animes e pronúncia. O padrão subiu para 40 vídeos por canal.
 
 Situação em 5/12/2026: cerca de **945 vídeos** baixados. O download dos canais novos (cerca de 2.500 vídeos, 2 a 3 dias) está para começar ou começando.
@@ -87,6 +93,17 @@ Situação em 5/12/2026: cerca de **945 vídeos** baixados. O download dos canai
 - **Cambridge vai para `/dictionary/english/`.** Você preferiu a definição à página só de pronúncia.
 - **Pronúncia "respelled"** (estilo "wuht wil ha·puhn") em vez de só IPA. É mais fácil de ler, e o IPA continua ao lado.
 - **O servidor local manda `Cache-Control: no-cache`, e a versão aparece no rodapé.** Uma vez o navegador mostrou o site velho depois de trocar o arquivo.
+- **"Frase completa" (`fraseCompleta`)** junta trechos vizinhos da legenda até achar começo e fim pela pontuação (no máximo 4 trechos para cada lado), e depois recorta só a frase onde está a palavra.
+  - Legenda automática não tem pontuação, então ali pega o trecho e um ou dois vizinhos.
+  - Por isso a **frase aleatória prefere legendas feitas por pessoas**.
+  - É a mesma frase usada no Ditado, no Shadowing, no Tour, no Traduzir e no Flashcard.
+- **Ditado compara palavra por palavra** (maior subsequência comum).
+  - Ignora pontuação, maiúsculas e hesitações ("uh", "um").
+  - Trata números até 20 e escrito por extenso como iguais, e também as variantes faladas (*gonna* = *going to*).
+  - Ditado sem nada digitado não entra na média.
+- **A gravação do Shadowing fica só na memória da página.** Nada é enviado nem salvo. O navegador só libera o microfone em https ou localhost.
+- **Combinações:** olham uma ou duas palavras antes e depois, inclusive no trecho vizinho, mas sem atravessar ponto final. Palavras muito comuns (artigos, pronomes, auxiliares) não contam sozinhas; por isso aparece *make a decision*, e não *a decision*. Só entram combinações que aparecem pelo menos 2 vezes, analisando no máximo 4.000 resultados.
+- **Frequência:** ocorrências por milhão de palavras dos vídeos baixados. Muito comum é a partir de 200, comum a partir de 30, pouco comum a partir de 5. Com poucos vídeos, a medida é aproximada.
 - **O link dos Flashcards nunca vai para o repositório.** Fica só no `localStorage`, e o site só aceita links do Google Apps Script com a chave.
 
 ## Como atualizar ou rodar cada parte
@@ -114,6 +131,8 @@ Esta é a parte técnica; o uso normal está no `LEIA-ME.md`.
 - **Índice mais leve:** com muitos milhares de vídeos, o primeiro carregamento no celular fica pesado. Dá para comprimir (gzip), carregar as partes sob demanda ou guardar o índice no IndexedDB.
 - **Sotaque por vídeo:** permitir corrigir o sotaque de um vídeo específico (por exemplo, um convidado australiano num canal americano).
 - **Favoritos:** marcar trechos bons para rever depois, além do Flashcard.
+- **Revisar pelo vídeo:** uma aba que toca os trechos das palavras salvas nos Flashcards.
+- **Diário de estudo:** palavras buscadas, minutos ouvidos e dias seguidos.
 - **Busca por coringa ou exclusão:** por exemplo "make * mind" ou "-trailer".
 - **Proteger o site:** o Cloudflare Access (grátis) deixa só o seu e-mail abrir o site.
 - **Atualizar o yt-dlp com frequência:** o YouTube muda e o yt-dlp acompanha. O `.bat` já faz isso a cada execução.

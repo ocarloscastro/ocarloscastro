@@ -104,6 +104,23 @@ FoilArmsandHog,Foil Arms and Hog,Irlanda,Humor e conversas
 
 Depois rode o `1 - Baixar legendas.bat` de novo.
 
+## Como estudar com o site
+
+Depois de buscar uma palavra, aparecem:
+
+- **Frequência:** de ●○○○ (rara) a ●●●● (muito comum) nos seus vídeos. Ajuda a decidir o que vale priorizar.
+- **Combinações comuns:** as palavras que mais aparecem junto com a buscada (*make a decision*, *tough decision*). Toque numa delas para ouvir.
+- **Esconder legenda:** ouça primeiro e toque na legenda para ver. Fica ligado até você desligar.
+- **Mais contexto:** mostra mais trechos antes e depois da frase.
+- **Traduzir frase:** abre a frase no Google Tradutor.
+- **Tour dos sotaques:** toca a palavra em sequência, um vídeo de cada sotaque.
+
+Embaixo da palavra ficam três modos:
+
+- **Ouvir:** o normal, o vídeo segue tocando.
+- **Ditado:** toca só a frase completa, sem legenda. Você escreve o que ouviu e toca em **Conferir** (ou Enter). Verde é o que acertou, vermelho é o que faltou, riscado é o que escreveu diferente. Sem busca, use **Frase aleatória**: ele prefere vídeos com legenda feita por pessoas, que têm frases completas.
+- **Shadowing:** a frase completa se repete, com uma pausa para você repetir (ou sem pausa, para falar junto). Em **Gravar minha voz** você grava e compara: **Original e depois eu**. Use fone de ouvido. A gravação fica só no aparelho e some ao fechar a página. Só funciona pelo endereço do Cloudflare ou pelo `localhost`; pelo endereço de Wi-Fi (`192.168…`), o navegador não libera o microfone.
+
 ## Atalhos do site
 
 - **← e →:** resultado anterior e próximo
