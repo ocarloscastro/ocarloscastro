@@ -62,6 +62,14 @@ São duas metades separadas:
 
 Situação em 5/12/2026: cerca de **945 vídeos** baixados. O download dos canais novos (cerca de 2.500 vídeos, 2 a 3 dias) está para começar ou começando.
 
+**Verificação de segurança (5/12/2026).** Revisei os arquivos e os 16 commits até então, inclusive mensagens e autores.
+
+- Não havia chaves, senhas, link dos Flashcards, e-mail, cookies nem o endereço real do site.
+- Havia só duas coisas pessoais:
+  - um nome de exemplo com o primeiro nome do dono no `LEIA-ME.md` (projeto `ouvir-ingles-…`);
+  - links da sessão do Claude nas mensagens de commit.
+- O repositório era público. O dono decidiu torná-lo **privado**, o que resolve os dois casos sem reescrever o histórico.
+
 ## Decisões e por quê
 
 - **A coleta roda no computador, não na nuvem.** O YouTube responde "Sign in to confirm you're not a bot" para servidores na nuvem. No computador de casa funciona.
