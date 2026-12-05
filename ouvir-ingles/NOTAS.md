@@ -58,13 +58,13 @@ São duas metades separadas:
    - formas parecidas quando não há resultado exato;
    - variantes faladas (*gotta* ↔ *got to* etc.);
    - modo `--palavras`.
+8. **88 canais.** Os 42 primeiros: notícias, aulas e humor. Os 46 novos, conferidos no YouTube em dezembro de 2026: tecnologia, humor, filmes e séries, animes e pronúncia. O padrão subiu para 40 vídeos por canal.
 9. **Modos de estudo** (versão 9, 5/12/2026):
    - Ditado (com média de acerto guardada no aparelho);
    - Shadowing com gravação da voz;
    - combinações comuns e frequência da palavra;
    - esconder legenda, mais contexto, traduzir frase e tour dos sotaques;
    - o Flashcard passou a levar a frase completa.
-8. **88 canais.** Os 42 primeiros: notícias, aulas e humor. Os 46 novos, conferidos no YouTube em dezembro de 2026: tecnologia, humor, filmes e séries, animes e pronúncia. O padrão subiu para 40 vídeos por canal.
 
 Situação em 5/12/2026: cerca de **945 vídeos** baixados. O download dos canais novos (cerca de 2.500 vídeos, 2 a 3 dias) está para começar ou começando.
 
